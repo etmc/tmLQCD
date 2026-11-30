@@ -51,6 +51,31 @@
 
 #define TM_OMEAS_FILENAME_LENGTH 100
 
+// correlators c[t * n + k] (k = 0..n-1) of the global time slices t = 0..T_glob-1, relative to the
+// source time slice t0: c_rel[t * n + k] = c[((t0 + t) % T_glob) * n + k]
+static void shift_to_source_time_slice(double *const c_rel, const double *const c, const size_t n,
+                                       const int t0, const int T_glob) {
+  for (int t = 0; t < T_glob; t++) {
+    for (size_t k = 0; k < n; k++) {
+      c_rel[(size_t)t * n + k] = c[(size_t)((t0 + t) % T_glob) * n + k];
+    }
+  }
+}
+
+// writes the correlator c_rel[t * stride] (t = 0..T_glob-1 relative to the source time slice) in
+// the onlinemeas format: one line "<prefix>  t  C(t)  C(-t)" for t = 0..T_glob/2 with
+// C(-t) = C(T_glob-t), C(-0) and C(-T_glob/2) are set to zero
+static void write_correlator(FILE *const ofs, const char *const prefix, const double *const c_rel,
+                             const size_t stride, const int T_glob) {
+  int t;
+  fprintf(ofs, "%s  0  %.16e  %.16e\n", prefix, c_rel[0], 0.0);
+  for (t = 1; t < T_glob / 2; t++) {
+    fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_rel[(size_t)t * stride],
+            c_rel[(size_t)(T_glob - t) * stride]);
+  }
+  fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_rel[(size_t)t * stride], 0.0);
+}
+
 // whether the correlator measurement id uses operator i: 0 is the light quark, 1 the heavy
 // doublet (HeavyMesons = yes), the operators in OSMesonsStrangeOperators the OS strange quarks
 // (OSMesons = yes)
@@ -229,6 +254,9 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
   int max_samples = measurement_list[id].all_time_slices ? 1 : measurement_list[id].no_samples;
   int max_time_slices =
       measurement_list[id].all_time_slices ? measurement_list[id].max_source_slice : 1;
+  // <PP>, <PA>, <PV> relative to the source time slice (c_rel[k * T_glob + t]), on the rank that
+  // writes the output
+  double *const c_rel = calloc((size_t)3 * g_nproc_t * T, sizeof(double));
   for (int sample = 0; sample < max_samples; sample++) {
     for (int ts = 0; ts < max_time_slices; ts++) {
       // output filename (the suffix is also used for the OS-meson files)
@@ -337,37 +365,17 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
 
       /* and write everything into a file */
       if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-        int tt, t;
+        const int T_glob = g_nproc_t * T;
+        // <PP>, <PA>, <PV> (types 1, 2, 6), relative to the source time slice t0
+        const int type[3] = {1, 2, 6};
+        const double *const C[3] = {Cpp, Cpa, Cp4};
         ofs = fopen(filename, "w");
-        fprintf(ofs, "1  1  0  %.16e  %.16e\n", Cpp[t0], 0.);
-        for (t = 1; t < g_nproc_t * T / 2; t++) {
-          tt = (t0 + t) % (g_nproc_t * T);
-          fprintf(ofs, "1  1  %d  %.16e  ", t, Cpp[tt]);
-          tt = (t0 + g_nproc_t * T - t) % (g_nproc_t * T);
-          fprintf(ofs, "%.16e\n", Cpp[tt]);
+        for (int k = 0; k < 3; k++) {
+          char prefix[32];
+          snprintf(prefix, sizeof(prefix), "%d  1", type[k]);
+          shift_to_source_time_slice(c_rel + (size_t)k * T_glob, C[k], 1, t0, T_glob);
+          write_correlator(ofs, prefix, c_rel + (size_t)k * T_glob, 1, T_glob);
         }
-        tt = (t0 + g_nproc_t * T / 2) % (g_nproc_t * T);
-        fprintf(ofs, "1  1  %d  %.16e  %.16e\n", t, Cpp[tt], 0.);
-
-        fprintf(ofs, "2  1  0  %.16e  %.16e\n", Cpa[t0], 0.);
-        for (t = 1; t < g_nproc_t * T / 2; t++) {
-          tt = (t0 + t) % (g_nproc_t * T);
-          fprintf(ofs, "2  1  %d  %.16e  ", t, Cpa[tt]);
-          tt = (t0 + g_nproc_t * T - t) % (g_nproc_t * T);
-          fprintf(ofs, "%.16e\n", Cpa[tt]);
-        }
-        tt = (t0 + g_nproc_t * T / 2) % (g_nproc_t * T);
-        fprintf(ofs, "2  1  %d  %.16e  %.16e\n", t, Cpa[tt], 0.);
-
-        fprintf(ofs, "6  1  0  %.16e  %.16e\n", Cp4[t0], 0.);
-        for (t = 1; t < g_nproc_t * T / 2; t++) {
-          tt = (t0 + t) % (g_nproc_t * T);
-          fprintf(ofs, "6  1  %d  %.16e  ", t, Cp4[tt]);
-          tt = (t0 + g_nproc_t * T - t) % (g_nproc_t * T);
-          fprintf(ofs, "%.16e\n", Cp4[tt]);
-        }
-        tt = (t0 + g_nproc_t * T / 2) % (g_nproc_t * T);
-        fprintf(ofs, "6  1  %d  %.16e  %.16e\n", t, Cp4[tt], 0.);
         fclose(ofs);
       }
 #ifdef TM_USE_MPI
@@ -395,6 +403,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
       }
     }  // for(max_time_slices)
   }  // for(max_samples)
+  free(c_rel);
   // etime = gettime();
   // if(g_proc_id == 0 && g_debug_level > 0) {
   //   printf("ONLINE: measurement done int t/s = %1.4e\n", etime - atime);
@@ -518,7 +527,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 
   // dummy spinors for the heavy doublet inversion (allocated below)
   spinor *phi1 = NULL, *phi2 = NULL;
-  int t, tt, t0;  // dummy indices
+  int t, t0;  // dummy indices
   float tmp;      // dummy variable
 
   // even-odd spinor fields for the light and heavy doublet correlators
@@ -580,6 +589,8 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * HM_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
+  // corr relative to the source time slice, on the rank that writes the output
+  double *c_rel = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * HM_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * HM_N_CORR, sizeof(double));  // ... and over the ranks of t
@@ -834,20 +845,16 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
           }
         }
 
+        // relative to the source time slice t0
+        shift_to_source_time_slice(c_rel, corr, HM_N_CORR, t0, T_glob);
         ofs = fopen(filename, "w");
+        char prefix[32];
 
         // light correlators Cpp, Cpa, Cp4
         const int light_id[HM_LIGHT] = {1, 2, 6};
         for (size_t k = 0; k < HM_LIGHT; k++) {
-          fprintf(ofs, "%d  1  0  %.16e  %.16e\n", light_id[k], corr[t0 * HM_N_CORR + k], 0.0);
-          for (t = 1; t < T_glob / 2; t++) {
-            tt = (t0 + t) % T_glob;
-            fprintf(ofs, "%d  1  %d  %.16e  ", light_id[k], t, corr[tt * HM_N_CORR + k]);
-            tt = (t0 + T_glob - t) % T_glob;
-            fprintf(ofs, "%.16e\n", corr[tt * HM_N_CORR + k]);
-          }
-          tt = (t0 + T_glob / 2) % T_glob;
-          fprintf(ofs, "%d  1  %d  %.16e  %.16e\n", light_id[k], t, corr[tt * HM_N_CORR + k], 0.0);
+          snprintf(prefix, sizeof(prefix), "%d  1", light_id[k]);
+          write_correlator(ofs, prefix, c_rel + k, HM_N_CORR, T_glob);
         }
 
         // heavy mesons correlators
@@ -855,19 +862,9 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
           for (size_t hj = 0; hj < 2; hj++) {
             for (size_t g1 = 0; g1 < 2; g1++) {
               for (size_t g2 = 0; g2 < 2; g2++) {
-                const size_t k = hm_heavy_index(hi, hj, g1, g2);
-                fprintf(ofs, "%zu  %zu  %zu  %zu  0  %.16e  %.16e\n", hi, hj, g1, g2,
-                        corr[t0 * HM_N_CORR + k], 0.0);
-                for (t = 1; t < T_glob / 2; t++) {
-                  tt = (t0 + t) % T_glob;
-                  fprintf(ofs, "%zu  %zu  %zu  %zu  %d  %.16e  ", hi, hj, g1, g2, t,
-                          corr[tt * HM_N_CORR + k]);
-                  tt = (t0 + T_glob - t) % T_glob;
-                  fprintf(ofs, "%.16e\n", corr[tt * HM_N_CORR + k]);
-                }
-                tt = (t0 + T_glob / 2) % T_glob;
-                fprintf(ofs, "%zu  %zu  %zu  %zu  %d  %.16e  %.16e\n", hi, hj, g1, g2, t,
-                        corr[tt * HM_N_CORR + k], 0.0);
+                snprintf(prefix, sizeof(prefix), "%zu  %zu  %zu  %zu", hi, hj, g1, g2);
+                write_correlator(ofs, prefix, c_rel + hm_heavy_index(hi, hj, g1, g2), HM_N_CORR,
+                                 T_glob);
               }
             }
           }
@@ -895,6 +892,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   free(phi2);
   free(corr_thr);
   free(corr);
+  free(c_rel);
 #ifdef TM_USE_MPI
   free(corr_loc);
   free(corr_red);
@@ -1004,6 +1002,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * OS_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
+  // corr relative to the source time slice, on the rank that writes the output
+  double *c_rel = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * OS_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * OS_N_CORR, sizeof(double));  // ... and over the ranks of t
@@ -1121,20 +1121,14 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
         }
       }
 
+      // relative to the source time slice t0
+      shift_to_source_time_slice(c_rel, corr, OS_N_CORR, t0, T_glob);
       snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons.op%02d.%s", i_op, suffix);
       FILE *ofs = fopen(filename, "w");
       for (size_t l = 0; l < OS_N_CORR; l++) {
-        const int type = (int)l + 1;
-        int t, tt;
-        fprintf(ofs, "%d  1  0  %.16e  %.16e\n", type, corr[t0 * OS_N_CORR + l], 0.0);
-        for (t = 1; t < T_glob / 2; t++) {
-          tt = (t0 + t) % T_glob;
-          fprintf(ofs, "%d  1  %d  %.16e  ", type, t, corr[tt * OS_N_CORR + l]);
-          tt = (t0 + T_glob - t) % T_glob;
-          fprintf(ofs, "%.16e\n", corr[tt * OS_N_CORR + l]);
-        }
-        tt = (t0 + T_glob / 2) % T_glob;
-        fprintf(ofs, "%d  1  %d  %.16e  %.16e\n", type, t, corr[tt * OS_N_CORR + l], 0.0);
+        char prefix[32];
+        snprintf(prefix, sizeof(prefix), "%d  1", (int)l + 1);  // type
+        write_correlator(ofs, prefix, c_rel + l, OS_N_CORR, T_glob);
       }
       fclose(ofs);
     }
@@ -1147,6 +1141,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
   }
   free(corr_thr);
   free(corr);
+  free(c_rel);
 #ifdef TM_USE_MPI
   free(corr_loc);
   free(corr_red);
