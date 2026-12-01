@@ -809,9 +809,9 @@ where {\ttfamily TYPE} can be currently one of the following:
   \item {\ttfamily OSMesons} \\
     {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the correlators of the OS kaons
     ($K^\pm$, $K^0$), of the connected $\eta_s$ and of the $s\bar s'$ meson are computed in addition,
-    for every operator in {\ttfamily OSMesonsStrangeOperators}. They reuse the source and the light
-    propagator of the light correlators, so the light quark (operator $0$) needs
-    {\ttfamily 2KappaMu}~$\neq0$.
+    for every operator in {\ttfamily OSMesonsStrangeOperators}, and written to {\ttfamily os\_mesons.N}
+    (section~\ref{sec:output}). They reuse the source and the light propagator of the light correlators,
+    so the light quark (operator $0$) needs {\ttfamily 2KappaMu}~$\neq0$.
   \item {\ttfamily OSMesonsStrangeOperators} \\
     Comma-separated list of operator indices (counted from $0$ in the order of the input file,
     at most $16$), required with {\ttfamily OSMesons = yes}. Each operator defines the OS strange quarks

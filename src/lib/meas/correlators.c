@@ -84,6 +84,50 @@ static void write_correlator(FILE *const ofs, const char *const prefix, const do
   fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources, 0.0);
 }
 
+// The OS-meson correlators are written into a self-describing file (see doc/output.tex): a header
+// of '#' lines (measurement, sources, lattice, normalisation, operators, definitions of the
+// labels) and the lines "label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)", where q1, q2 are the
+// operator indices of the two quarks and sink, source the interpolators.
+
+// writes the header of a self-describing correlator file: title, number of sources, lattice,
+// normalisation, the table of the operators ops[0..n_ops-1] with their roles, the lines of
+// definitions (NULL-terminated) and the column names
+static void write_correlator_header(FILE *const ofs, const char *const title, const int id,
+                                    const int traj, const int n_sources,
+                                    const char *const normalisation, const int n_ops,
+                                    const int *const ops, const char *const *const roles,
+                                    const char *const *const definitions) {
+  fprintf(ofs, "# %s, CORRELATORS measurement %d, trajectory %d\n", title, id, traj);
+  fprintf(ofs, "# average over %d source(s), T = %d, LX = %d, LY = %d, LZ = %d\n", n_sources,
+          g_nproc_t * T, g_nproc_x * LX, g_nproc_y * LY, g_nproc_z * LZ);
+  fprintf(ofs, "# normalisation: %s\n", normalisation);
+  fprintf(ofs, "# operators: index  quark  kappa  2KappaMu (2KappaMuBar)  2KappaEpsBar  c_sw\n");
+  for (int k = 0; k < n_ops; k++) {
+    const operator*const optr = &operator_list[ops[k]];
+    const bool doublet = (optr->type == DBTMWILSON || optr->type == DBCLOVER);
+    const bool clover = (optr->type == CLOVER || optr->type == DBCLOVER);
+    fprintf(ofs, "#   %2d  %-7s  %.16e  %.16e  %.16e  %.16e\n", ops[k], roles[k], optr->kappa,
+            doublet ? optr->mubar : optr->mu, doublet ? optr->epsbar : 0.0,
+            clover ? optr->c_sw : 0.0);
+  }
+  for (const char *const *d = definitions; *d != NULL; d++) {
+    fprintf(ofs, "# %s\n", *d);
+  }
+  fprintf(ofs, "# columns: label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)\n");
+}
+
+// writes one correlator (see write_correlator) of a self-describing correlator file, with the
+// line prefix "label  q1  q2  sink  source"
+static void write_labelled_correlator(FILE *const ofs, const char *const label, const int q1,
+                                      const int q2, const char *const sink,
+                                      const char *const source, const double *const c_sum,
+                                      const size_t stride, const int n_sources,
+                                      const int T_glob) {
+  char prefix[64];
+  snprintf(prefix, sizeof(prefix), "%-6s  %2d  %2d  %-4s  %-4s", label, q1, q2, sink, source);
+  write_correlator(ofs, prefix, c_sum, stride, n_sources, T_glob);
+}
+
 // whether the correlator measurement id uses operator i: 0 is the light quark, 1 the heavy
 // doublet (HeavyMesons = yes), the operators in OSMesonsStrangeOperators the OS strange quarks
 // (OSMesons = yes)
@@ -230,8 +274,8 @@ void correlators_check_input(const int id, const bool print_warnings) {
   }
 }
 
-// OS-meson correlators per time slice, k = 0..3 (output types 1..4): K+-, K0, connected eta_s,
-// s-sbar', see os_mesons_measurement
+// OS-meson correlators per time slice, l = 0..3: K, K0, eta_s (connected), ssbarp, see
+// os_mesons_measurement
 #define OS_N_CORR 4
 
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
@@ -1023,19 +1067,18 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  * physical basis are pseudoscalar densities in the twisted basis for (s, d) and (s, s'), and
  * scalar densities for (s', d) and (s, s), which gives the correlators (V_s: spatial volume, Re:
  * the imaginary parts are lattice artefacts and are dropped, see the OS paper)
- *   type 1 K+-   (sbar  i g5 d):  + Re sum_x psi_u^+ psi_s          / (V_s 2 kappa_l kappa_s)
- *   type 2 K0    (s'bar i g5 d):  - Re sum_x psi_u^+ g5 phi_s       / (V_s 2 kappa_l kappa_s)
- *   type 3 eta_s (sbar  i g5 s, connected only):
+ *   l = 0 K      (sbar  i g5 d):  + Re sum_x psi_u^+ psi_s          / (V_s 2 kappa_l kappa_s)
+ *   l = 1 K0     (s'bar i g5 d):  - Re sum_x psi_u^+ g5 phi_s       / (V_s 2 kappa_l kappa_s)
+ *   l = 2 eta_s  (sbar  i g5 s, connected only):
  *                                 - Re sum_x psi_s^+ g5 phi_s       / (V_s 2 kappa_s kappa_s)
- *   type 4 s-sbar' (sbar i g5 s'): + sum_x psi_s^+ psi_s            / (V_s 2 kappa_s kappa_s)
- * Type 1 has the normalisation of the light Cpp (onlinemeas type 1): with s = a copy of the
- * light operator, types 1 and 4 equal Cpp and types 2 and 3 are the connected neutral pion.
+ *   l = 3 ssbarp (sbar i g5 s'):  + sum_x psi_s^+ psi_s             / (V_s 2 kappa_s kappa_s)
+ * K has the normalisation of the light Cpp (onlinemeas type 1): with s = a copy of the light
+ * operator, K and ssbarp equal Cpp and K0 and eta_s are the connected neutral pion.
  * The correlators of this source (time slice t0) are added to the sums over the sources
  * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (strange operator k, time t relative to the source
- * time slice, type l + 1; first = true: first source), on the rank that writes the output; their
- * averages are written by os_mesons_write into os_mesons.opXX.<traj> (XX: operator index) in the
- * format of onlinemeas.<traj>. The source and propagator files of this source are
- * os_mesons_*.<suffix>.
+ * time slice; first = true: first source), on the rank that writes the output; their averages
+ * are written by os_mesons_write into os_mesons.<traj>. The source and propagator files of this
+ * source are os_mesons_*.<suffix>.
  *
  ******************************************************/
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
@@ -1201,8 +1244,9 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 }
 
 // writes the averages over n_sources sources of the OS-meson correlators of the correlator
-// measurement id (sums c_sum_os, see os_mesons_measurement) into the files os_mesons.opXX.<traj>,
-// one per strange operator XX, on the rank that writes the output
+// measurement id (sums c_sum_os, see os_mesons_measurement) into the self-describing file
+// os_mesons.<traj> on the rank that writes the output: per strange operator (in the order of
+// OSMesonsStrangeOperators) the lines of K, K0, eta_s and ssbarp
 static void os_mesons_write(const int id, const int traj, const double *const c_sum_os,
                             const int n_sources) {
   if (g_mpi_time_rank != 0 || g_proc_coords[0] != 0) {
@@ -1210,19 +1254,40 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
   }
   const measurement *const meas = &measurement_list[id];
   const int T_glob = g_nproc_t * T;
+  // operators: the light quark and the OS strange quarks
+  int ops[1 + max_no_os_strange_operators] = {0};
+  const char *roles[1 + max_no_os_strange_operators] = {"light"};
   for (int k = 0; k < meas->no_os_strange_operators; k++) {
-    char filename[TM_OMEAS_FILENAME_LENGTH];
-    snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons.op%02d.%06d",
-             meas->os_strange_operators[k], traj);
-    FILE *ofs = fopen(filename, "w");
-    for (size_t l = 0; l < OS_N_CORR; l++) {
-      char prefix[32];
-      snprintf(prefix, sizeof(prefix), "%d  1", (int)l + 1);  // type
-      write_correlator(ofs, prefix, c_sum_os + (size_t)k * T_glob * OS_N_CORR + l, OS_N_CORR,
-                       n_sources, T_glob);
-    }
-    fclose(ofs);
+    ops[1 + k] = meas->os_strange_operators[k];
+    roles[1 + k] = "strange";
   }
+  static const char *const definitions[] = {
+      "interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi",
+      "K = sbar i g5 d, K0 = s'bar i g5 d, eta_s = sbar i g5 s'' (connected), ssbarp = sbar i g5 "
+      "s' (physical basis, see doc/os_mesons.tex)",
+      NULL};
+  // label, twisted-basis interpolator (sink = source) and lighter quark of the correlators l
+  static const char *const label[OS_N_CORR] = {"K", "K0", "eta_s", "ssbarp"};
+  static const char *const interpolator[OS_N_CORR] = {"P", "S", "S", "P"};
+  const bool with_light[OS_N_CORR] = {true, true, false, false};
+
+  char filename[TM_OMEAS_FILENAME_LENGTH];
+  snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons.%06d", traj);
+  FILE *ofs = fopen(filename, "w");
+  write_correlator_header(ofs, "OS meson correlators (OSMesons)", id, traj, n_sources,
+                          "C_phys / (2 kappa_q1 kappa_q2) as onlinemeas type 1, with C_phys = "
+                          "sum_{x,y} <O(x,t0+t) O(y,t0)^+> / V_s for the propagators of "
+                          "D_W + m_0 + i mu gamma_5",
+                          1 + meas->no_os_strange_operators, ops, roles, definitions);
+  for (int k = 0; k < meas->no_os_strange_operators; k++) {
+    const int i_op = meas->os_strange_operators[k];
+    for (size_t l = 0; l < OS_N_CORR; l++) {
+      write_labelled_correlator(ofs, label[l], i_op, with_light[l] ? 0 : i_op, interpolator[l],
+                                interpolator[l], c_sum_os + (size_t)k * T_glob * OS_N_CORR + l,
+                                OS_N_CORR, n_sources, T_glob);
+    }
+  }
+  fclose(ofs);
 }
 
 void correlators_measurement(const int traj, const int id, const int ieo) {

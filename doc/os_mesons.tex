@@ -129,12 +129,12 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
 \begin{center}
 \begin{tabular}{llll}
   \hline
-  type & correlator & estimator (sum over $\vec x$) & $\kappa_{q_1}\kappa_{q_2}$ \\
+  label & correlator & estimator (sum over $\vec x$) & $\kappa_{q_1}\kappa_{q_2}$ \\
   \hline
-  1 & $C_K$ ($K^\pm$) & $+\re\,\psi_u^\dagger\psi_s$ & $\kappa_\ell\kappa_s$ \\
-  2 & $C_{K^0}$ & $-\re\,\psi_u^\dagger\gamma_5\phi_s$ & $\kappa_\ell\kappa_s$ \\
-  3 & $C_{\eta_s}$ (connected) & $-\re\,\psi_s^\dagger\gamma_5\phi_s$ & $\kappa_s^2$ \\
-  4 & $C_{s\bar s'}$ & $+\psi_s^\dagger\psi_s$ & $\kappa_s^2$ \\
+  {\ttfamily K}      & $C_K$ ($K^\pm$) & $+\re\,\psi_u^\dagger\psi_s$ & $\kappa_\ell\kappa_s$ \\
+  {\ttfamily K0}     & $C_{K^0}$ & $-\re\,\psi_u^\dagger\gamma_5\phi_s$ & $\kappa_\ell\kappa_s$ \\
+  {\ttfamily eta\_s} & $C_{\eta_s}$ (connected) & $-\re\,\psi_s^\dagger\gamma_5\phi_s$ & $\kappa_s^2$ \\
+  {\ttfamily ssbarp} & $C_{s\bar s'}$ & $+\psi_s^\dagger\psi_s$ & $\kappa_s^2$ \\
   \hline
 \end{tabular}
 \end{center}
@@ -144,16 +144,16 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
         i.e.\ multiplied by $2\kappa$ of the respective operator. The sums are divided by
         $2\kappa_{q_1}\kappa_{q_2}V_s$, with the $\kappa$ of the two quarks as in the table.
         This is the normalisation of $\langle PP\rangle$ of the light correlators ({\ttfamily onlinemeas} type $1$):
-        if the strange operator is a copy of the light operator, types $1$ and $4$ equal $\langle PP\rangle$,
-        and types $2$ and $3$ equal the connected neutral pion correlator.
+        if the strange operator is a copy of the light operator, {\ttfamily K} and {\ttfamily ssbarp} equal
+        $\langle PP\rangle$, and {\ttfamily K0} and {\ttfamily eta\_s} equal the connected neutral pion correlator.
   \item The scalar products are summed over the local sites of each time slice by
         {\ttfamily os\_mesons\_contractions} (per OpenMP thread, static schedule), then over the threads
         in thread order and over the spatial MPI ranks, and finally gathered in $t$.
   \item $s'$ is inverted with the operator's {\ttfamily 2KappaMu} negated, so {\ttfamily AddDownPropagator}
         of the strange operator is not used. Both inversions start from a zero initial guess;
         the settings of the operator are restored afterwards.
-  \item Output: one file {\ttfamily os\_mesons.opXX.N} per strange operator ({\ttfamily XX}: operator index)
-        and trajectory {\ttfamily N} in the {\ttfamily onlinemeas} format, with the types of the table.
+  \item Output: one self-describing file {\ttfamily os\_mesons.N} per trajectory {\ttfamily N}
+        (section~\ref{sec:output}), with the lines of the table for every strange operator.
         The correlators are averaged over the sources as in {\ttfamily onlinemeas.N}:
         the sums over the sources are kept per strange operator and written after the last source.
         {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\psi_u$,
