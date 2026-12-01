@@ -68,6 +68,7 @@ and the trace runs over spin and colour.
 
 \paragraph{Stochastic estimate.}
 The code uses the one-end trick on a time slice $t_0$, chosen at random or looping over all slices.
+With several sources, the correlators are averaged over the sources, each relative to its $t_0$.
 The source is a $\mathbb Z_2\times\mathbb Z_2$ colour noise $\xi_b(\vec y)$ with $E[\xi_b\,\xi^*_{b'}]=\delta_{bb'}$.
 It is spin diluted: the source with dilution index $\beta$ has Dirac components
 $\eta_{\substack{\alpha\beta\\ b}}(y)=\delta_{\alpha\beta}\,\xi_b(\vec y)\,\delta_{y_0,t_0}$.

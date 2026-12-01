@@ -41,13 +41,14 @@ restart of the programme.
 
 \subsubsection*{\ttfamily onlinemeas.N}
 Contains the online measurement for trajectory {\ttfamily N} if this
-feature is switched on.
+feature is switched on. With several sources ({\ttfamily NoSamples} $>1$ or
+{\ttfamily AllTimeSlices = yes}), the correlators are averaged over the sources,
+each relative to its source time slice $t_0$. This also holds for
+{\ttfamily heavy\_mesons.N} and {\ttfamily os\_mesons.opXX.N}.
 
-\subsubsection*{\ttfamily heavy\_mesons.<suffix>}
+\subsubsection*{\ttfamily heavy\_mesons.N}
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily HeavyMesons = yes}
-(see section~\ref{sec:heavymesons}).
-The suffix is {\ttfamily N}, {\ttfamily tTTT.N} or {\ttfamily sSSS.N}
-(trajectory {\ttfamily N}, source time slice, sample), as for {\ttfamily onlinemeas}.
+(see section~\ref{sec:heavymesons}), averaged over the sources as {\ttfamily onlinemeas.N}.
 The file first contains the light correlators of type $1$, $2$, $6$ in the
 {\ttfamily onlinemeas} format. It is followed by 16 blocks with lines
 \begin{verbatim}
@@ -59,7 +60,10 @@ and {\ttfamily g1}, {\ttfamily g2} $=0,1$ for $\Gamma=1\!\!1$, $\gamma_5$
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}
 LIME files written if {\ttfamily HeavyMesonsWriteSources} or {\ttfamily HeavyMesonsWritePropagators}
-is set. Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.
+is set, one set of files per source. The suffix is {\ttfamily N} (one source),
+{\ttfamily tTTT.N} (source time slice {\ttfamily TTT}, {\ttfamily AllTimeSlices = yes})
+or {\ttfamily sSSS.N} (sample {\ttfamily SSS}, {\ttfamily NoSamples} $>1$) for trajectory {\ttfamily N}.
+Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.
 \begin{itemize}
 \item {\ttfamily heavy\_mesons\_source}: 4 records, the spin-diluted noise at $t_0$ for $\beta=0,\dots,3$.
 \item {\ttfamily heavy\_mesons\_prop\_light}: 4 records, the light propagators for $\beta=0,\dots,3$.
@@ -67,11 +71,11 @@ is set. Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename,
   $f$ (sink flavour), in the basis of Ref.~\cite{baron2011computing}.
 \end{itemize}
 
-\subsubsection*{\ttfamily os\_mesons.opXX.<suffix>}
+\subsubsection*{\ttfamily os\_mesons.opXX.N}
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily OSMesons = yes}
 (see section~\ref{sec:osmesons}), one file per operator {\ttfamily XX} (two digits) in
-{\ttfamily OSMesonsStrangeOperators}. The suffix is the one of {\ttfamily onlinemeas} with the same
-source (sample). The file has the {\ttfamily onlinemeas} format,
+{\ttfamily OSMesonsStrangeOperators}, averaged over the same sources as {\ttfamily onlinemeas.N}.
+The file has the {\ttfamily onlinemeas} format,
 \begin{verbatim}
   type  1  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
 \end{verbatim}
@@ -81,7 +85,8 @@ At $t=0$ and $t=T/2$ the last column is $0$. The normalisation is the one of typ
 
 \subsubsection*{\ttfamily os\_mesons\_source/prop\_light/prop\_strange.<suffix>}
 {\sloppy LIME files written if {\ttfamily OSMesonsWriteSources} or {\ttfamily OSMesonsWritePropagators}
-is set. Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.\par}
+is set, one set of files per source, with the suffix of the heavy-meson LIME files.
+Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.\par}
 \begin{itemize}
 \item {\ttfamily os\_mesons\_source}: 1 record, the noise $\xi$ at $t_0$ (the source of the light correlators).
 \item {\ttfamily os\_mesons\_prop\_light}: 1 record, the light propagator $\psi_u$ ($+\mu_\ell$).

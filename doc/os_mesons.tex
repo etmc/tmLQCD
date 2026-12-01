@@ -120,7 +120,8 @@ the imaginary parts are lattice artefacts. Section~3 of Ref.~\cite{Ottnad:2015hv
 the analogous argument holds for $K$ and $K^0$.
 
 The OS correlators use the same $\xi$ and $t_0$ as the light correlators of the same sample,
-so they are correlated with $\langle PP\rangle$ of {\ttfamily onlinemeas} with the same file suffix.
+and both are averaged over the same sources,
+so they are correlated with $\langle PP\rangle$ of {\ttfamily onlinemeas} of the same trajectory.
 With {\ttfamily HeavyMesons = yes}, the heavy-light correlators use the same $t_0$ but independent noise;
 the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
 
@@ -151,8 +152,10 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
   \item $s'$ is inverted with the operator's {\ttfamily 2KappaMu} negated, so {\ttfamily AddDownPropagator}
         of the strange operator is not used. Both inversions start from a zero initial guess;
         the settings of the operator are restored afterwards.
-  \item Output: one file {\ttfamily os\_mesons.opXX.<suffix>} per strange operator ({\ttfamily XX}: operator index,
-        suffix as for {\ttfamily onlinemeas}) in the {\ttfamily onlinemeas} format, with the types of the table.
+  \item Output: one file {\ttfamily os\_mesons.opXX.N} per strange operator ({\ttfamily XX}: operator index)
+        and trajectory {\ttfamily N} in the {\ttfamily onlinemeas} format, with the types of the table.
+        The correlators are averaged over the sources as in {\ttfamily onlinemeas.N}:
+        the sums over the sources are kept per strange operator and written after the last source.
         {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\psi_u$,
         $\psi_s$ and $\phi_s$.
 \end{itemize}

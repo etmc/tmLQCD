@@ -51,29 +51,37 @@
 
 #define TM_OMEAS_FILENAME_LENGTH 100
 
-// correlators c[t * n + k] (k = 0..n-1) of the global time slices t = 0..T_glob-1, relative to the
-// source time slice t0: c_rel[t * n + k] = c[((t0 + t) % T_glob) * n + k]
-static void shift_to_source_time_slice(double *const c_rel, const double *const c, const size_t n,
-                                       const int t0, const int T_glob) {
+// The correlators are averaged over the sources (samples or source time slices) of a measurement:
+// the correlators of each source, relative to its source time slice t0, are added to a sum over
+// the sources, which is divided by the number of sources when it is written.
+
+// adds the correlators c[t * n + k] (k = 0..n-1) of the global time slices t = 0..T_glob-1 of one
+// source, relative to its source time slice t0, to the sum over the sources c_sum:
+// c_sum[t * n + k] += c[((t0 + t) % T_glob) * n + k]. For the first source (first = true), c_sum
+// is set instead, so that the average over one source is exactly the correlator of this source.
+static void add_to_sum_over_sources(double *const c_sum, const double *const c, const size_t n,
+                                    const int t0, const int T_glob, const bool first) {
   for (int t = 0; t < T_glob; t++) {
     for (size_t k = 0; k < n; k++) {
-      c_rel[(size_t)t * n + k] = c[(size_t)((t0 + t) % T_glob) * n + k];
+      const double c_t = c[(size_t)((t0 + t) % T_glob) * n + k];
+      c_sum[(size_t)t * n + k] = first ? c_t : c_sum[(size_t)t * n + k] + c_t;
     }
   }
 }
 
-// writes the correlator c_rel[t * stride] (t = 0..T_glob-1 relative to the source time slice) in
-// the onlinemeas format: one line "<prefix>  t  C(t)  C(-t)" for t = 0..T_glob/2 with
+// writes the average over n_sources sources of a correlator, c_sum[t * stride] / n_sources
+// (c_sum: sum over the sources, t = 0..T_glob-1 relative to the source time slice), in the
+// onlinemeas format: one line "<prefix>  t  C(t)  C(-t)" for t = 0..T_glob/2 with
 // C(-t) = C(T_glob-t), C(-0) and C(-T_glob/2) are set to zero
-static void write_correlator(FILE *const ofs, const char *const prefix, const double *const c_rel,
-                             const size_t stride, const int T_glob) {
+static void write_correlator(FILE *const ofs, const char *const prefix, const double *const c_sum,
+                             const size_t stride, const int n_sources, const int T_glob) {
   int t;
-  fprintf(ofs, "%s  0  %.16e  %.16e\n", prefix, c_rel[0], 0.0);
+  fprintf(ofs, "%s  0  %.16e  %.16e\n", prefix, c_sum[0] / n_sources, 0.0);
   for (t = 1; t < T_glob / 2; t++) {
-    fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_rel[(size_t)t * stride],
-            c_rel[(size_t)(T_glob - t) * stride]);
+    fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources,
+            c_sum[(size_t)(T_glob - t) * stride] / n_sources);
   }
-  fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_rel[(size_t)t * stride], 0.0);
+  fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources, 0.0);
 }
 
 // whether the correlator measurement id uses operator i: 0 is the light quark, 1 the heavy
@@ -161,14 +169,31 @@ static void os_mesons_check_input(const int id, const bool print_warnings) {
   }
 }
 
-// checks the input of the correlator measurement id: fatal error if the light quark operator 0 is
-// not defined or not of type TMWILSON, WILSON or CLOVER, if HeavyMesons = yes and the heavy
-// doublet operator 1 is not defined or not of type DBTMWILSON or DBCLOVER, or for invalid OS
-// strange quark input (OSMesons = yes, see os_mesons_check_input). With print_warnings, also the
-// warnings of os_mesons_check_input and a warning for operators that are not used.
+// maximal NoSamples: the sources of one configuration (nstore) get the seeds
+// seed + sample + 970 t + 5300 nstore, with t = t0 for the light (and OS) and t = t0 + T_glob for
+// the heavy sources (source_generation_pion_only, eo_source_spinor_field_spin_diluted_oet_ts).
+// Two of them are equal only if their samples differ by a non-zero multiple of 970, so with at
+// most 970 samples every source of a configuration has a different noise.
+#define CORRELATORS_MAX_SAMPLES 970
+
+// checks the input of the correlator measurement id: fatal error if NoSamples is not in
+// 1..CORRELATORS_MAX_SAMPLES (unless AllTimeSlices = yes, which overrides NoSamples), if the light
+// quark operator 0 is not defined or not of type TMWILSON, WILSON or CLOVER, if HeavyMesons = yes
+// and the heavy doublet operator 1 is not defined or not of type DBTMWILSON or DBCLOVER, or for
+// invalid OS strange quark input (OSMesons = yes, see os_mesons_check_input). With
+// print_warnings, also the warnings of os_mesons_check_input and a warning for operators that are
+// not used.
 void correlators_check_input(const int id, const bool print_warnings) {
   const measurement *const meas = &measurement_list[id];
   char error[500];
+  if (!meas->all_time_slices &&
+      (meas->no_samples < 1 || meas->no_samples > CORRELATORS_MAX_SAMPLES)) {
+    snprintf(error, sizeof(error),
+             "NoSamples = %d of the correlator measurement %d is not in 1..%d (with more than %d "
+             "samples, sources of the same configuration would get the same noise)",
+             meas->no_samples, id, CORRELATORS_MAX_SAMPLES, CORRELATORS_MAX_SAMPLES);
+    fatal_error(error, __func__);
+  }
   if (no_operators < 1 || (operator_list[0].type != TMWILSON && operator_list[0].type != WILSON &&
                            operator_list[0].type != CLOVER)) {
     snprintf(error, sizeof(error),
@@ -205,8 +230,15 @@ void correlators_check_input(const int id, const bool print_warnings) {
   }
 }
 
+// OS-meson correlators per time slice, k = 0..3 (output types 1..4): K+-, K0, connected eta_s,
+// s-sbar', see os_mesons_measurement
+#define OS_N_CORR 4
+
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
-                                  spinor *const xi[2], spinor *const psi_u[2]);
+                                  spinor *const xi[2], spinor *const psi_u[2],
+                                  double *const c_sum_os, const bool first);
+static void os_mesons_write(const int id, const int traj, const double *const c_sum_os,
+                            const int n_sources);
 
 /******************************************************
  *
@@ -254,12 +286,22 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
   int max_samples = measurement_list[id].all_time_slices ? 1 : measurement_list[id].no_samples;
   int max_time_slices =
       measurement_list[id].all_time_slices ? measurement_list[id].max_source_slice : 1;
-  // <PP>, <PA>, <PV> relative to the source time slice (c_rel[k * T_glob + t]), on the rank that
-  // writes the output
-  double *const c_rel = calloc((size_t)3 * g_nproc_t * T, sizeof(double));
+  // the correlators are averaged over all n_sources sources
+  const int n_sources = max_samples * max_time_slices;
+  const int T_glob = g_nproc_t * T;
+  // sums over the sources of <PP>, <PA>, <PV> relative to the source time slice
+  // (c_sum[k * T_glob + t]) and of the OS-meson correlators (c_sum_os, see os_mesons_measurement),
+  // on the rank that writes the output
+  double *const c_sum = calloc((size_t)3 * T_glob, sizeof(double));
+  double *const c_sum_os =
+      measurement_list[id].measure_os_mesons
+          ? calloc((size_t)measurement_list[id].no_os_strange_operators * T_glob * OS_N_CORR,
+                   sizeof(double))
+          : NULL;
   for (int sample = 0; sample < max_samples; sample++) {
     for (int ts = 0; ts < max_time_slices; ts++) {
-      // output filename (the suffix is also used for the OS-meson files)
+      const bool first_source = (sample == 0 && ts == 0);
+      // suffix of the files of the sources and propagators of the OS mesons
       char suffix[32];
       if (max_samples == 1 && max_time_slices == 1) {
         snprintf(suffix, sizeof(suffix), "%06d", traj);
@@ -268,7 +310,6 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
       } else {
         snprintf(suffix, sizeof(suffix), "s%03d.%06d", sample, traj);
       }
-      snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "onlinemeas.%s", suffix);
       /* generate random timeslice */
       int t0 = ts;
       if (!measurement_list[id].all_time_slices) {
@@ -363,20 +404,13 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
       }
 #endif
 
-      /* and write everything into a file */
+      /* and add everything to the sums over the sources */
       if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-        const int T_glob = g_nproc_t * T;
-        // <PP>, <PA>, <PV> (types 1, 2, 6), relative to the source time slice t0
-        const int type[3] = {1, 2, 6};
+        // <PP>, <PA>, <PV>, relative to the source time slice t0
         const double *const C[3] = {Cpp, Cpa, Cp4};
-        ofs = fopen(filename, "w");
         for (int k = 0; k < 3; k++) {
-          char prefix[32];
-          snprintf(prefix, sizeof(prefix), "%d  1", type[k]);
-          shift_to_source_time_slice(c_rel + (size_t)k * T_glob, C[k], 1, t0, T_glob);
-          write_correlator(ofs, prefix, c_rel + (size_t)k * T_glob, 1, T_glob);
+          add_to_sum_over_sources(c_sum + (size_t)k * T_glob, C[k], 1, t0, T_glob, first_source);
         }
-        fclose(ofs);
       }
 #ifdef TM_USE_MPI
       if (g_mpi_time_rank == 0) {
@@ -399,11 +433,29 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
       if (measurement_list[id].measure_os_mesons) {
         spinor *const xi[2] = {g_spinor_field[0], g_spinor_field[1]};
         spinor *const psi_u[2] = {g_spinor_field[2], g_spinor_field[3]};
-        os_mesons_measurement(id, suffix, t0, xi, psi_u);
+        os_mesons_measurement(id, suffix, t0, xi, psi_u, c_sum_os, first_source);
       }
     }  // for(max_time_slices)
   }  // for(max_samples)
-  free(c_rel);
+
+  /* write the averages over the sources into a file */
+  if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
+    // <PP>, <PA>, <PV> (types 1, 2, 6)
+    const int type[3] = {1, 2, 6};
+    snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "onlinemeas.%06d", traj);
+    ofs = fopen(filename, "w");
+    for (int k = 0; k < 3; k++) {
+      char prefix[32];
+      snprintf(prefix, sizeof(prefix), "%d  1", type[k]);
+      write_correlator(ofs, prefix, c_sum + (size_t)k * T_glob, 1, n_sources, T_glob);
+    }
+    fclose(ofs);
+  }
+  if (measurement_list[id].measure_os_mesons) {
+    os_mesons_write(id, traj, c_sum_os, n_sources);
+  }
+  free(c_sum);
+  free(c_sum_os);
   // etime = gettime();
   // if(g_proc_id == 0 && g_debug_level > 0) {
   //   printf("ONLINE: measurement done int t/s = %1.4e\n", etime - atime);
@@ -589,8 +641,9 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * HM_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
-  // corr relative to the source time slice, on the rank that writes the output
-  double *c_rel = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
+  // sum over the sources of corr relative to the source time slice, on the rank that writes the
+  // output
+  double *c_sum = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * HM_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * HM_N_CORR, sizeof(double));  // ... and over the ranks of t
@@ -605,10 +658,13 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   int max_samples = measurement_list[id].all_time_slices ? 1 : measurement_list[id].no_samples;
   int max_time_slices =
       measurement_list[id].all_time_slices ? measurement_list[id].max_source_slice : 1;
+  // the correlators are averaged over all n_sources sources
+  const int n_sources = max_samples * max_time_slices;
+  const int T_glob = g_nproc_t * T;
   for (int sample = 0; sample < max_samples; sample++) {
     for (int ts = 0; ts < max_time_slices; ts++) {
       tm_stopwatch_push(&g_timers, "single_sample_single_time_slice", "");  // timer for profiling
-      // setting output filename (suffix also used for the source and propagator files)
+      // suffix of the source and propagator files
       char suffix[32];
       if (max_samples == 1 && max_time_slices == 1) {
         snprintf(suffix, sizeof(suffix), "%06d", traj);
@@ -617,7 +673,6 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
       } else {
         snprintf(suffix, sizeof(suffix), "s%03d.%06d", sample, traj);
       }
-      snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons.%s", suffix);
 
       /* generate random timeslice */
       t0 = ts;
@@ -812,9 +867,8 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 #endif
       tm_stopwatch_pop(&g_timers, 0, 1, "");
 
-      /* normalise and write everything into a file */
+      /* normalise and add everything to the sum over the sources */
       if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-        const int T_glob = g_nproc_t * T;
         const double vol_fact = (g_nproc_x * LX) * (g_nproc_y * LY) * (g_nproc_z * LZ);
         // the operators are defined in the basis of https://arxiv.org/pdf/1005.2042.pdf
         // Oc1 = -  bar_chi^d Id chi^c    hi=0   g1=0
@@ -846,35 +900,40 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
         }
 
         // relative to the source time slice t0
-        shift_to_source_time_slice(c_rel, corr, HM_N_CORR, t0, T_glob);
-        ofs = fopen(filename, "w");
-        char prefix[32];
-
-        // light correlators Cpp, Cpa, Cp4
-        const int light_id[HM_LIGHT] = {1, 2, 6};
-        for (size_t k = 0; k < HM_LIGHT; k++) {
-          snprintf(prefix, sizeof(prefix), "%d  1", light_id[k]);
-          write_correlator(ofs, prefix, c_rel + k, HM_N_CORR, T_glob);
-        }
-
-        // heavy mesons correlators
-        for (size_t hi = 0; hi < 2; hi++) {
-          for (size_t hj = 0; hj < 2; hj++) {
-            for (size_t g1 = 0; g1 < 2; g1++) {
-              for (size_t g2 = 0; g2 < 2; g2++) {
-                snprintf(prefix, sizeof(prefix), "%zu  %zu  %zu  %zu", hi, hj, g1, g2);
-                write_correlator(ofs, prefix, c_rel + hm_heavy_index(hi, hj, g1, g2), HM_N_CORR,
-                                 T_glob);
-              }
-            }
-          }
-        }
-        fclose(ofs);
+        add_to_sum_over_sources(c_sum, corr, HM_N_CORR, t0, T_glob, (sample == 0 && ts == 0));
       }
 
       tm_stopwatch_pop(&g_timers, 0, 1, "");
     }  // for(max_time_slices)
   }  // for(max_samples)
+
+  /* write the averages over the sources into a file */
+  if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
+    snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons.%06d", traj);
+    ofs = fopen(filename, "w");
+    char prefix[32];
+
+    // light correlators Cpp, Cpa, Cp4
+    const int light_id[HM_LIGHT] = {1, 2, 6};
+    for (size_t k = 0; k < HM_LIGHT; k++) {
+      snprintf(prefix, sizeof(prefix), "%d  1", light_id[k]);
+      write_correlator(ofs, prefix, c_sum + k, HM_N_CORR, n_sources, T_glob);
+    }
+
+    // heavy mesons correlators
+    for (size_t hi = 0; hi < 2; hi++) {
+      for (size_t hj = 0; hj < 2; hj++) {
+        for (size_t g1 = 0; g1 < 2; g1++) {
+          for (size_t g2 = 0; g2 < 2; g2++) {
+            snprintf(prefix, sizeof(prefix), "%zu  %zu  %zu  %zu", hi, hj, g1, g2);
+            write_correlator(ofs, prefix, c_sum + hm_heavy_index(hi, hj, g1, g2), HM_N_CORR,
+                             n_sources, T_glob);
+          }
+        }
+      }
+    }
+    fclose(ofs);
+  }
 
   // freeing up memory
   for (size_t db = 0; db < 2; db++) {            // doublet: light or heavy
@@ -892,7 +951,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   free(phi2);
   free(corr_thr);
   free(corr);
-  free(c_rel);
+  free(c_sum);
 #ifdef TM_USE_MPI
   free(corr_loc);
   free(corr_red);
@@ -902,10 +961,6 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 
   return;
 }
-
-// OS-meson correlators per time slice, k = 0..3 (output types 1..4): K+-, K0, connected eta_s,
-// s-sbar', see os_mesons_measurement
-#define OS_N_CORR 4
 
 // contractions of the OS-meson measurement for one strange quark: adds the sums over the local
 // spatial sites of every local time slice t to corr_thr[thread][t][k], i.e. per-thread partial
@@ -975,14 +1030,21 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  *   type 4 s-sbar' (sbar i g5 s'): + sum_x psi_s^+ psi_s            / (V_s 2 kappa_s kappa_s)
  * Type 1 has the normalisation of the light Cpp (onlinemeas type 1): with s = a copy of the
  * light operator, types 1 and 4 equal Cpp and types 2 and 3 are the connected neutral pion.
- * Output: os_mesons.opXX.<suffix> (XX: operator index) in the format of onlinemeas.<suffix>.
+ * The correlators of this source (time slice t0) are added to the sums over the sources
+ * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (strange operator k, time t relative to the source
+ * time slice, type l + 1; first = true: first source), on the rank that writes the output; their
+ * averages are written by os_mesons_write into os_mesons.opXX.<traj> (XX: operator index) in the
+ * format of onlinemeas.<traj>. The source and propagator files of this source are
+ * os_mesons_*.<suffix>.
  *
  ******************************************************/
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
-                                  spinor *const xi[2], spinor *const psi_u[2]) {
+                                  spinor *const xi[2], spinor *const psi_u[2],
+                                  double *const c_sum_os, const bool first) {
   tm_stopwatch_push(&g_timers, __func__, "");
   const measurement *const meas = &measurement_list[id];
   const double kappa_l = operator_list[0].kappa;
+  const int T_glob = g_nproc_t * T;
   char filename[TM_OMEAS_FILENAME_LENGTH];
 
   // source gamma_5 xi of s' and the strange propagators: passed to the inverters, whose
@@ -1002,8 +1064,6 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * OS_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
-  // corr relative to the source time slice, on the rank that writes the output
-  double *c_rel = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * OS_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * OS_N_CORR, sizeof(double));  // ... and over the ranks of t
@@ -1106,9 +1166,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 #endif
     tm_stopwatch_pop(&g_timers, 0, 1, "");
 
-    /* normalise and write everything into a file */
+    /* normalise and add everything to the sums over the sources */
     if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-      const int T_glob = g_nproc_t * T;
       const double vol_fact = (g_nproc_x * LX) * (g_nproc_y * LY) * (g_nproc_z * LZ);
       const double kappa_s = optr->kappa;
       // sign and the kappa of the two quarks of each correlator (see above)
@@ -1122,15 +1181,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
       }
 
       // relative to the source time slice t0
-      shift_to_source_time_slice(c_rel, corr, OS_N_CORR, t0, T_glob);
-      snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons.op%02d.%s", i_op, suffix);
-      FILE *ofs = fopen(filename, "w");
-      for (size_t l = 0; l < OS_N_CORR; l++) {
-        char prefix[32];
-        snprintf(prefix, sizeof(prefix), "%d  1", (int)l + 1);  // type
-        write_correlator(ofs, prefix, c_rel + l, OS_N_CORR, T_glob);
-      }
-      fclose(ofs);
+      add_to_sum_over_sources(c_sum_os + (size_t)k * T_glob * OS_N_CORR, corr, OS_N_CORR, t0,
+                              T_glob, first);
     }
   }  // strange operators
 
@@ -1141,12 +1193,36 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
   }
   free(corr_thr);
   free(corr);
-  free(c_rel);
 #ifdef TM_USE_MPI
   free(corr_loc);
   free(corr_red);
 #endif
   tm_stopwatch_pop(&g_timers, 0, 1, "");
+}
+
+// writes the averages over n_sources sources of the OS-meson correlators of the correlator
+// measurement id (sums c_sum_os, see os_mesons_measurement) into the files os_mesons.opXX.<traj>,
+// one per strange operator XX, on the rank that writes the output
+static void os_mesons_write(const int id, const int traj, const double *const c_sum_os,
+                            const int n_sources) {
+  if (g_mpi_time_rank != 0 || g_proc_coords[0] != 0) {
+    return;
+  }
+  const measurement *const meas = &measurement_list[id];
+  const int T_glob = g_nproc_t * T;
+  for (int k = 0; k < meas->no_os_strange_operators; k++) {
+    char filename[TM_OMEAS_FILENAME_LENGTH];
+    snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons.op%02d.%06d",
+             meas->os_strange_operators[k], traj);
+    FILE *ofs = fopen(filename, "w");
+    for (size_t l = 0; l < OS_N_CORR; l++) {
+      char prefix[32];
+      snprintf(prefix, sizeof(prefix), "%d  1", (int)l + 1);  // type
+      write_correlator(ofs, prefix, c_sum_os + (size_t)k * T_glob * OS_N_CORR + l, OS_N_CORR,
+                       n_sources, T_glob);
+    }
+    fclose(ofs);
+  }
 }
 
 void correlators_measurement(const int traj, const int id, const int ieo) {

@@ -772,11 +772,22 @@ where {\ttfamily TYPE} can be currently one of the following:
 \item {\ttfamily CORRELATORS}:
   \begin{itemize}
   \item {\ttfamily MaxSolverIterations}
+  \item {\ttfamily NoSamples} \\
+    Number of stochastic sources per measurement, each on a randomly chosen time slice
+    (default $1$). It must be in $1,\dots,970$, otherwise the program stops: with more samples,
+    sources of the same configuration would get the same noise.
+  \item {\ttfamily AllTimeSlices} \\
+    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, there is one source on every
+    time slice $t_0=0,\dots,T-1$, and {\ttfamily NoSamples} is ignored.
   \end{itemize}
   this is for zero temperature, so the stochastic source is at fixed
   $t$. In addition it needs the light quark as the first operator (operator $0$) in the
   input file, of type {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER};
   otherwise the program stops. (see input keywords for {\ttfamily invert} above)
+
+  All correlators (light, heavy-light and OS mesons) are averaged over the sources of a measurement,
+  each relative to its source time slice $t_0$, and written once per trajectory
+  (section~\ref{sec:output}).
 
   Heavy-light meson correlators (section~\ref{sec:heavymesons}) are controlled by
   \begin{itemize}
