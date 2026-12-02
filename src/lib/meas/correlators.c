@@ -135,8 +135,10 @@ static void write_labelled_correlator(FILE *const ofs, const char *const label, 
 }
 
 // OS-meson correlators per time slice, l = 0..3: K, K0, eta_s (connected), ssbarp for a strange
-// quark, D, D0, eta_c (connected), ccbarp for a charm quark, see os_mesons_measurement
+// quark, D, D0, eta_c (connected), ccbarp for a charm quark, and l = 0..1: Ds, Ds0 for a pair of a
+// charm and a strange quark, see os_mesons_measurement
 #define OS_N_CORR 4
+#define OS_N_DS 2
 
 // OS quark flavours. The OS quarks k = 0, 1, ... of a correlator measurement are the operators of
 // OSMesonsStrangeOperators followed by those of OSMesonsCharmOperators (input order). Strange and
@@ -170,6 +172,20 @@ static inline int os_quark_operator(const measurement *const meas, const int k) 
   return (k < meas->no_os_strange_operators)
              ? meas->os_strange_operators[k]
              : meas->os_charm_operators[k - meas->no_os_strange_operators];
+}
+
+// sums over the sources of the OS-meson correlators (c_sum_os, see os_mesons_measurement): the
+// OS_N_CORR correlators of the OS quark k at c_sum_os + k * T_glob * OS_N_CORR, followed by the
+// OS_N_DS correlators of the pairs of the charm quark k_c and the strange quark k_s (charm
+// operators in the outer loop, both in input order) at c_sum_os + os_ds_offset(meas, k_c, k_s)
+static inline size_t os_ds_offset(const measurement *const meas, const int k_c, const int k_s,
+                                  const int T_glob) {
+  return ((size_t)os_no_quarks(meas) * OS_N_CORR +
+          ((size_t)k_c * meas->no_os_strange_operators + k_s) * OS_N_DS) *
+         T_glob;
+}
+static inline size_t os_sum_size(const measurement *const meas, const int T_glob) {
+  return os_ds_offset(meas, meas->no_os_charm_operators, 0, T_glob);
 }
 
 // whether the correlator measurement id uses operator i: 0 is the light quark, 1 the heavy
@@ -385,8 +401,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
   double *const c_sum = calloc((size_t)3 * T_glob, sizeof(double));
   double *const c_sum_os =
       measurement_list[id].measure_os_mesons
-          ? calloc((size_t)os_no_quarks(&measurement_list[id]) * T_glob * OS_N_CORR,
-                   sizeof(double))
+          ? calloc(os_sum_size(&measurement_list[id], T_glob), sizeof(double))
           : NULL;
   for (int sample = 0; sample < max_samples; sample++) {
     for (int ts = 0; ts < max_time_slices; ts++) {
@@ -1073,19 +1088,21 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   return;
 }
 
-// contractions of the OS-meson measurement for one OS quark: adds the sums over the local
-// spatial sites of every local time slice t to corr_thr[thread][t][k], i.e. per-thread partial
-// sums (signs and normalisations are applied after the sums over the threads and ranks).
+// contractions of the OS-meson measurement: adds the sums over the local spatial sites of every
+// local time slice t to corr_thr[thread][t][l], l = 0..n_corr-1, i.e. per-thread partial sums
+// (signs and normalisations are applied after the sums over the threads and ranks).
 // Even-odd fields (index 0: even, 1: odd), see os_mesons_measurement:
-// psi_u = D_u^{-1} xi, psi_s = D_s^{-1} xi, phi_s = D_s'^{-1} gamma_5 xi
-static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2],
-                                   spinor *const psi_s[2], spinor *const phi_s[2]) {
+//   OS quark (n_corr = OS_N_CORR): psi_a, psi_b, phi_b = psi_u, psi_s, phi_s: K, K0, eta_s, ssbarp
+//   D_s (n_corr = OS_N_DS):         psi_a, psi_b, phi_b = psi_s, psi_c, phi_c: Ds, Ds0
+static void os_mesons_contractions(double *const corr_thr, const size_t n_corr,
+                                   spinor *const psi_a[2], spinor *const psi_b[2],
+                                   spinor *const phi_b[2]) {
 #ifdef TM_USE_OMP
 #pragma omp parallel
 #endif
   {
 #ifdef TM_USE_OMP
-    double *const acc = corr_thr + (size_t)omp_get_thread_num() * T * OS_N_CORR;
+    double *const acc = corr_thr + (size_t)omp_get_thread_num() * T * n_corr;
 #else
     double *const acc = corr_thr;
 #endif
@@ -1100,21 +1117,56 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
         // parity and index of the lexicographic site i (as in convert_eo_to_lexic)
         const size_t eo = (g_lexic2eo[i] < (VOLUME + RAND) / 2) ? 0 : 1;
         const int ix = g_lexic2eosub[i];
-        const spinor *const u = &psi_u[eo][ix];
-        const spinor *const s = &psi_s[eo][ix];
+        const spinor *const a = &psi_a[eo][ix];
+        const spinor *const b = &psi_b[eo][ix];
         spinor g5_phi;
-        _gamma5(g5_phi, phi_s[eo][ix]);
+        _gamma5(g5_phi, phi_b[eo][ix]);
         // real parts of the scalar products; eta_s uses Re(phi^+ g5 psi_s) = Re(psi_s^+ g5 phi)
-        sum[0] += _spinor_prod_re(*u, *s);      // K+-
-        sum[1] += _spinor_prod_re(*u, g5_phi);  // K0
-        sum[2] += _spinor_prod_re(*s, g5_phi);  // eta_s (connected)
-        sum[3] += _spinor_prod_re(*s, *s);      // s-sbar'
+        sum[0] += _spinor_prod_re(*a, *b);      // K+- (Ds)
+        sum[1] += _spinor_prod_re(*a, g5_phi);  // K0 (Ds0)
+        if (n_corr == OS_N_CORR) {
+          sum[2] += _spinor_prod_re(*b, g5_phi);  // eta_s (connected)
+          sum[3] += _spinor_prod_re(*b, *b);      // s-sbar'
+        }
       }
-      for (size_t k = 0; k < OS_N_CORR; k++) {
-        acc[t * OS_N_CORR + k] += sum[k];
+      for (size_t l = 0; l < n_corr; l++) {
+        acc[t * n_corr + l] += sum[l];
       }
     }
   }  // omp parallel
+}
+
+// sums the per-thread partial sums corr_thr of n_corr correlators per local time slice (see
+// os_mesons_contractions) over the threads (in thread order) and over the ranks of each time
+// slice, and gathers all time slices into corr[t * n_corr + l] on the rank that writes the output;
+// corr_loc and corr_red: work arrays of T * n_corr doubles (not used without MPI)
+static void os_mesons_reduce(const double *const corr_thr, const int nthreads,
+                             const size_t n_corr, double *const corr_loc,
+                             double *const corr_red, double *const corr) {
+#ifdef TM_USE_MPI
+  double *const sum_thr = corr_loc;
+#else
+  double *const sum_thr = corr;  // without MPI the sum over the threads is the result
+  (void)corr_loc;
+  (void)corr_red;
+#endif
+  // sum over the threads (in thread order)
+  for (size_t l = 0; l < (size_t)T * n_corr; l++) {
+    double sum = 0.0;
+    for (int thr = 0; thr < nthreads; thr++) {
+      sum += corr_thr[(size_t)thr * T * n_corr + l];
+    }
+    sum_thr[l] = sum;
+  }
+#ifdef TM_USE_MPI
+  // sum over the ranks of each local time slice and gather of all time slices on the rank
+  // that writes the output
+  const int count = (int)(T * n_corr);
+  MPI_Reduce(corr_loc, corr_red, count, MPI_DOUBLE, MPI_SUM, 0, g_mpi_time_slices);
+  if (g_mpi_time_rank == 0) {
+    MPI_Gather(corr_red, count, MPI_DOUBLE, corr, count, MPI_DOUBLE, 0, g_mpi_SV_slices);
+  }
+#endif
 }
 
 /******************************************************
@@ -1146,11 +1198,17 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  * files, see write_correlator_header), with the kappa of the strange operator for s, s' and of
  * operator 0 for d. With s = a copy of the light operator, K and ssbarp equal Cpp (onlinemeas
  * type 1) and K0 and eta_s are the connected neutral pion.
- * The correlators of this source (time slice t0) are added to the sums over the sources
- * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (OS quark k, time t relative to the source
- * time slice; first = true: first source), on the rank that writes the output; their averages
- * are written by os_mesons_write into os_mesons.<traj>. The source and propagator files of this
- * source are os_mesons_*.<suffix>.
+ * With strange and charm quarks, also the D_s correlators of every pair of a charm and a strange
+ * quark: the K, K0 contractions with s' in the role of d (psi_u -> psi_s) and c in the role of s
+ * (psi_c = D_c^{-1} xi, phi_c = D_c'^{-1} gamma_5 xi), no further inversions,
+ *   l = 0 Ds     (cbar  i g5 s'): + Re sum_x psi_s^+ psi_c
+ *   l = 1 Ds0    (c'bar i g5 s'): - Re sum_x psi_s^+ g5 phi_c
+ * divided by 2 kappa_c kappa_s V_s. For them psi_s of every strange quark is kept until the charm
+ * quarks (one spinor field per strange quark).
+ * The correlators of this source (time slice t0) are added to the sums over the sources c_sum_os
+ * (see os_ds_offset; time t relative to the source time slice; first = true: first source), on the
+ * rank that writes the output; their averages are written by os_mesons_write into
+ * os_mesons.<traj>. The source and propagator files of this source are os_mesons_*.<suffix>.
  *
  ******************************************************/
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
@@ -1172,6 +1230,15 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     phi_s[i_eo] = calloc(VOLUMEPLUSRAND / 2, sizeof(spinor));
     gamma5(g5_xi[i_eo], xi[i_eo], VOLUME / 2);
   }
+  // D_s (strange and charm quarks): psi_s of every strange quark, kept for the charm quarks
+  const int n_s = meas->no_os_strange_operators;
+  const bool with_ds = (n_s > 0 && meas->no_os_charm_operators > 0);
+  spinor *(*psi_s_kept)[2] = with_ds ? calloc((size_t)n_s, sizeof(*psi_s_kept)) : NULL;
+  for (int k = 0; with_ds && k < n_s; k++) {
+    for (int i_eo = 0; i_eo < 2; i_eo++) {
+      psi_s_kept[k][i_eo] = calloc(VOLUMEPLUSRAND / 2, sizeof(spinor));
+    }
+  }
 #ifdef TM_USE_OMP
   const int nthreads = omp_get_max_threads();
 #else
@@ -1179,11 +1246,12 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * OS_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
+  // work arrays of os_mesons_reduce
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * OS_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * OS_N_CORR, sizeof(double));  // ... and over the ranks of t
 #else
-  double *corr_loc = corr;  // without MPI the sum over the threads is the result
+  double *corr_loc = NULL, *corr_red = NULL;  // not needed without MPI
 #endif
 
   // source (time slice t0) and light propagator: one record each
@@ -1203,6 +1271,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
   for (int k = 0; k < os_no_quarks(meas); k++) {
     const int i_op = os_quark_operator(meas, k);
     const char *const name = os_flavour[os_quark_flavour(meas, k)].name;
+    // propagator psi_s of this OS quark (kept for the D_s if it is a strange quark)
+    spinor *const *const psi = (with_ds && k < n_s) ? psi_s_kept[k] : psi_s;
     operator* const optr = & operator_list[i_op];
     const double mu_s = optr->mu;
     if (g_debug_level > 1 && g_proc_id == 0) {
@@ -1221,14 +1291,14 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     tm_stopwatch_push(&g_timers, "inversions", "");
     // the propagator fields are the initial guess of the inversions (e.g. CG): start from zero
     for (int i_eo = 0; i_eo < 2; i_eo++) {
-      zero_spinor_field(psi_s[i_eo], VOLUME / 2);
+      zero_spinor_field(psi[i_eo], VOLUME / 2);
       zero_spinor_field(phi_s[i_eo], VOLUME / 2);
     }
     // s (+mu_s) on xi
     optr->sr0 = xi[0];
     optr->sr1 = xi[1];
-    optr->prop0 = psi_s[0];
-    optr->prop1 = psi_s[1];
+    optr->prop0 = psi[0];
+    optr->prop1 = psi[1];
     optr->inverter(i_op, 0, 0);
     // s' (-mu_s) on gamma_5 xi (as for AddDownPropagator = yes in op_invert, the deflation
     // subspace has to be updated when mu changes)
@@ -1254,7 +1324,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
       tm_stopwatch_push(&g_timers, "writing_propagators", "");
       snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons_prop_%s.op%02d.%s", name, i_op,
                suffix);
-      write_eo_spinor_field(filename, psi_s[0], psi_s[1], 0);
+      write_eo_spinor_field(filename, psi[0], psi[1], 0);
       write_eo_spinor_field(filename, phi_s[0], phi_s[1], 1);
       tm_stopwatch_pop(&g_timers, 0, 1, "");
     }
@@ -1263,30 +1333,14 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     for (size_t l = 0; l < (size_t)nthreads * T * OS_N_CORR; l++) {
       corr_thr[l] = 0.0;
     }
-    os_mesons_contractions(corr_thr, psi_u, psi_s, phi_s);
-    // sum over the threads (in thread order)
-    for (size_t l = 0; l < (size_t)T * OS_N_CORR; l++) {
-      double sum = 0.0;
-      for (int thr = 0; thr < nthreads; thr++) {
-        sum += corr_thr[(size_t)thr * T * OS_N_CORR + l];
-      }
-      corr_loc[l] = sum;
-    }
-#ifdef TM_USE_MPI
-    // sum over the ranks of each local time slice and gather of all time slices on the rank
-    // that writes the output
-    MPI_Reduce(corr_loc, corr_red, T * OS_N_CORR, MPI_DOUBLE, MPI_SUM, 0, g_mpi_time_slices);
-    if (g_mpi_time_rank == 0) {
-      MPI_Gather(corr_red, T * OS_N_CORR, MPI_DOUBLE, corr, T * OS_N_CORR, MPI_DOUBLE, 0,
-                 g_mpi_SV_slices);
-    }
-#endif
+    os_mesons_contractions(corr_thr, OS_N_CORR, psi_u, psi, phi_s);
+    os_mesons_reduce(corr_thr, nthreads, OS_N_CORR, corr_loc, corr_red, corr);
     tm_stopwatch_pop(&g_timers, 0, 1, "");
 
     /* normalise and add everything to the sums over the sources */
+    const double vol_fact = (g_nproc_x * LX) * (g_nproc_y * LY) * (g_nproc_z * LZ);
+    const double kappa_s = optr->kappa;
     if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-      const double vol_fact = (g_nproc_x * LX) * (g_nproc_y * LY) * (g_nproc_z * LZ);
-      const double kappa_s = optr->kappa;
       // sign and the kappa of the two quarks of each correlator (see above)
       const double sign[OS_N_CORR] = {+1.0, -1.0, -1.0, +1.0};
       const double kappa_q[OS_N_CORR] = {kappa_l, kappa_l, kappa_s, kappa_s};
@@ -1301,6 +1355,29 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
       add_to_sum_over_sources(c_sum_os + (size_t)k * T_glob * OS_N_CORR, corr, OS_N_CORR, t0,
                               T_glob, first);
     }
+
+    // D_s of this charm quark (psi_c = psi, phi_c = phi_s) with every strange quark k_s
+    for (int k_s = 0; with_ds && k >= n_s && k_s < n_s; k_s++) {
+      tm_stopwatch_push(&g_timers, "contractions", "");
+      for (size_t l = 0; l < (size_t)nthreads * T * OS_N_DS; l++) {
+        corr_thr[l] = 0.0;
+      }
+      os_mesons_contractions(corr_thr, OS_N_DS, psi_s_kept[k_s], psi, phi_s);
+      os_mesons_reduce(corr_thr, nthreads, OS_N_DS, corr_loc, corr_red, corr);
+      tm_stopwatch_pop(&g_timers, 0, 1, "");
+      if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
+        const double kappa_k_s = operator_list[os_quark_operator(meas, k_s)].kappa;
+        const double sign[OS_N_DS] = {+1.0, -1.0};
+        for (int t = 0; t < T_glob; t++) {
+          for (size_t l = 0; l < OS_N_DS; l++) {
+            double *const c = &corr[(size_t)t * OS_N_DS + l];
+            *c = sign[l] * *c / vol_fact / 2.0 / kappa_k_s / kappa_s;
+          }
+        }
+        add_to_sum_over_sources(c_sum_os + os_ds_offset(meas, k - n_s, k_s, T_glob), corr,
+                                OS_N_DS, t0, T_glob, first);
+      }
+    }
   }  // OS quarks
 
   for (int i_eo = 0; i_eo < 2; i_eo++) {
@@ -1308,6 +1385,11 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     free(psi_s[i_eo]);
     free(phi_s[i_eo]);
   }
+  for (int k = 0; with_ds && k < n_s; k++) {
+    free(psi_s_kept[k][0]);
+    free(psi_s_kept[k][1]);
+  }
+  free(psi_s_kept);
   free(corr_thr);
   free(corr);
 #ifdef TM_USE_MPI
@@ -1320,7 +1402,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 // writes the averages over n_sources sources of the OS-meson correlators of the correlator
 // measurement id (sums c_sum_os, see os_mesons_measurement) into the self-describing file
 // os_mesons.<traj> on the rank that writes the output: per OS quark (strange operators, then charm
-// operators, each in input order) the lines of K, K0, eta_s and ssbarp (D, D0, eta_c and ccbarp)
+// operators, each in input order) the lines of K, K0, eta_s and ssbarp (D, D0, eta_c and ccbarp),
+// then per pair of a charm and a strange operator (charm in the outer loop) the lines of Ds, Ds0
 static void os_mesons_write(const int id, const int traj, const double *const c_sum_os,
                             const int n_sources) {
   if (g_mpi_time_rank != 0 || g_proc_coords[0] != 0) {
@@ -1336,7 +1419,7 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
     roles[1 + k] = os_flavour[os_quark_flavour(meas, k)].name;
   }
   // definitions of the interpolators and of the labels of the flavours that are measured
-  const char *definitions[4] = {"interpolators (twisted basis): P = chibar i gamma_5 chi, S = "
+  const char *definitions[5] = {"interpolators (twisted basis): P = chibar i gamma_5 chi, S = "
                                 "chibar chi"};
   int n_def = 1;
   if (meas->no_os_strange_operators > 0) {
@@ -1344,6 +1427,10 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
   }
   if (meas->no_os_charm_operators > 0) {
     definitions[n_def++] = os_flavour[OS_CHARM].definition;
+  }
+  if (meas->no_os_strange_operators > 0 && meas->no_os_charm_operators > 0) {
+    definitions[n_def++] = "Ds = cbar i g5 s', Ds0 = c'bar i g5 s' (physical basis, see "
+                           "doc/os_mesons.tex)";
   }
   definitions[n_def] = NULL;
   // twisted-basis interpolator (sink = source) and lighter quark of the correlators l
@@ -1365,6 +1452,19 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
       write_labelled_correlator(ofs, label[l], i_op, with_light[l] ? 0 : i_op, interpolator[l],
                                 interpolator[l], c_sum_os + (size_t)k * T_glob * OS_N_CORR + l,
                                 OS_N_CORR, n_sources, T_glob);
+    }
+  }
+  // D_s: q1 = charm, q2 = strange operator
+  static const char *const ds_label[OS_N_DS] = {"Ds", "Ds0"};
+  for (int k_c = 0; k_c < meas->no_os_charm_operators; k_c++) {
+    for (int k_s = 0; k_s < meas->no_os_strange_operators; k_s++) {
+      for (size_t l = 0; l < OS_N_DS; l++) {
+        write_labelled_correlator(ofs, ds_label[l], meas->os_charm_operators[k_c],
+                                  meas->os_strange_operators[k_s], interpolator[l],
+                                  interpolator[l],
+                                  c_sum_os + os_ds_offset(meas, k_c, k_s, T_glob) + l, OS_N_DS,
+                                  n_sources, T_glob);
+      }
     }
   }
   fclose(ofs);

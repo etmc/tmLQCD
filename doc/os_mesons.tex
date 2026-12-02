@@ -13,7 +13,8 @@ as defined in Ref.~\cite{Ottnad:2015hva}. It does so for every operator listed i
 {\ttfamily OSMesonsStrangeOperators}, e.g.\ for several values of the strange quark mass
 as needed for the kaon or $\eta_s$ matching of Ref.~\cite{Ottnad:2015hva}.
 For every operator listed in {\ttfamily OSMesonsCharmOperators} it computes the same correlators with
-OS charm quarks, i.e.\ of the $D^\pm$, the $D^0$, the connected $\eta_c$ and the $c\bar c'$ meson.
+OS charm quarks, i.e.\ of the $D^\pm$, the $D^0$, the connected $\eta_c$ and the $c\bar c'$ meson,
+and with both lists the $D_s$ correlators of every pair of a charm and a strange quark.
 The source and the light propagator of the light correlators described above are reused.
 The input keywords are listed in section~\ref{sec:onlinemeasinput} and the output
 files in section~\ref{sec:output}.
@@ -125,6 +126,22 @@ $C_{s\bar s'}$ is real. For $C_K$, $C_{K^0}$ and $C_{\eta_s}$ the code keeps the
 the imaginary parts are lattice artefacts. Section~3 of Ref.~\cite{Ottnad:2015hva} shows this for $\eta_s$;
 the analogous argument holds for $K$ and $K^0$.
 
+\paragraph{$D_s$ mesons.}
+If strange and charm operators are given, the code also computes for every pair of a charm and a strange quark
+\begin{equation}
+  O_{D_s} = \bar\psi_c\,i\gamma_5\,\psi_{s'} = \bar\chi_c\,i\gamma_5\,\chi_{s'} , \qquad
+  O_{D_s^0} = \bar\psi_{c'}\,i\gamma_5\,\psi_{s'} = r\,\bar\chi_{c'}\chi_{s'} ,
+\end{equation}
+i.e.\ $K$ and $K^0$ with $s'$ in the role of $d$ and $c$ in the role of $s$
+($s$ is the $\gamma_5$-partner of $s'$ as $u$ is the one of $d$).
+The estimators follow from those of $K$ and $K^0$ with $\psi_u\to\psi_s$ and $\psi_s,\phi_s\to\psi_c,\phi_c$,
+\begin{equation}
+  C_{D_s} \to \frac1{V_s}\sum_{\vec x}\psi_s^\dagger\psi_c , \qquad
+  C_{D_s^0} \to -\frac1{V_s}\sum_{\vec x}\psi_s^\dagger\gamma_5\phi_c ,
+\end{equation}
+again keeping the real parts. They need no further inversions; $\psi_s$ of every strange quark is kept
+until the charm quarks are done (one spinor field per strange quark).
+
 The OS correlators use the same $\xi$ and $t_0$ as the light correlators of the same sample,
 and both are averaged over the same sources,
 so they are correlated with $\langle PP\rangle$ of {\ttfamily onlinemeas} of the same trajectory.
@@ -141,6 +158,8 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
   {\ttfamily K0}     & $C_{K^0}$ & $-\re\,\psi_u^\dagger\gamma_5\phi_s$ & $\kappa_\ell\kappa_s$ \\
   {\ttfamily eta\_s} & $C_{\eta_s}$ (connected) & $-\re\,\psi_s^\dagger\gamma_5\phi_s$ & $\kappa_s^2$ \\
   {\ttfamily ssbarp} & $C_{s\bar s'}$ & $+\psi_s^\dagger\psi_s$ & $\kappa_s^2$ \\
+  {\ttfamily Ds}     & $C_{D_s}$ & $+\re\,\psi_s^\dagger\psi_c$ & $\kappa_s\kappa_c$ \\
+  {\ttfamily Ds0}    & $C_{D_s^0}$ & $-\re\,\psi_s^\dagger\gamma_5\phi_c$ & $\kappa_s\kappa_c$ \\
   \hline
 \end{tabular}
 \end{center}
@@ -159,8 +178,9 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
         of the strange operator is not used. Both inversions start from a zero initial guess;
         the settings of the operator are restored afterwards.
   \item Output: one self-describing file {\ttfamily os\_mesons.N} per trajectory {\ttfamily N}
-        (section~\ref{sec:output}), with the lines of the table for every strange operator,
-        then for every charm operator.
+        (section~\ref{sec:output}), with the lines {\ttfamily K} \dots\ {\ttfamily ssbarp} of the table
+        for every strange operator, then for every charm operator, then {\ttfamily Ds} and {\ttfamily Ds0}
+        for every charm operator and every strange operator.
         The correlators are averaged over the sources as in {\ttfamily onlinemeas.N}:
         the sums over the sources are kept per OS quark and written after the last source.
         {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\psi_u$,
