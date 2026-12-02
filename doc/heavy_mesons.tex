@@ -122,11 +122,14 @@ $\gamma_5=\mathrm{diag}(1,1,-1,-1)$.
         For $\Gamma_1\neq\Gamma_2$, $\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}=i$; since $\mathrm{Re}(iz)=-\mathrm{Im}\,z$,
         the code uses sign $-1$ and keeps the imaginary part.
         The discarded part vanishes on average.
-  \item The fermion-loop $-1$ and $1/V$ are applied when the local sums are stored. The sums are reduced over
-        the spatial MPI ranks and gathered in $t$.
-  \item Normalisation: the light propagator is returned by {\ttfamily op\_invert} multiplied by $2\kappa_\ell$.
-        The heavy propagator is in the raw inverter normalisation.
-        Masses are unaffected; the amplitudes carry a constant factor.
+  \item The sums are reduced over the spatial MPI ranks and gathered in $t$.
+        The fermion-loop $-1$ and the normalisation are applied afterwards.
+  \item Normalisation: the light propagator is returned by {\ttfamily op\_invert} multiplied by $2\kappa_\ell$,
+        i.e.\ it is the propagator of the physical operator.
+        The heavy propagator is in the raw inverter normalisation, i.e.\ $1/(2\kappa_h)$ times the physical one.
+        The sums are divided by $\kappa_\ell V$, which gives $C_\mathrm{phys}/(2\kappa_\ell\kappa_h)$,
+        the normalisation of {\ttfamily onlinemeas} (section~\ref{sec:output});
+        $\kappa_\ell=\kappa_h$ in a unitary setup.
   \item The light correlators $\langle PP\rangle$, $\langle A_0P\rangle$ and $\langle V_0P\rangle$ are computed from the same $\psi_u$
         with the estimators of the standard online measurement, $+\sum\psi_u^\dagger\psi_u$,
         $-\mathrm{Re}\sum\psi_u^\dagger\gamma_0\psi_u$ and $-\mathrm{Im}\sum\psi_u^\dagger\gamma_5\gamma_0\psi_u$

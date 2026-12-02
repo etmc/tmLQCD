@@ -89,6 +89,11 @@ static void write_correlator(FILE *const ofs, const char *const prefix, const do
 // operators, definitions of the labels) and the lines
 // "label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)", where q1, q2 are the operator indices of
 // the two quarks (heavier first) and sink, source the interpolators.
+// Normalisation of all correlator files (onlinemeas, heavy_mesons, os_mesons):
+// C_phys / (2 kappa_q1 kappa_q2), where C_phys is computed with the propagators of the physical
+// operators and kappa_q is the kappa of the operator of quark q (all equal in a unitary setup).
+// op_invert returns the physical propagator (it multiplies the inverse of the hopping-parameter
+// normalised matrix by 2 kappa), the doublet inverter the physical propagator / (2 kappa).
 
 // writes the header of a self-describing correlator file: title, number of sources, lattice,
 // normalisation, the table of the operators ops[0..n_ops-1] with their roles, the lines of
@@ -749,10 +754,10 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
       char src_filename[TM_OMEAS_FILENAME_LENGTH];
       snprintf(src_filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons_source.%s", suffix);
       // propagator files, the records are appended for every beta:
-      // light: 4 records, beta = 0..3 (up flavor), normalised with 2*kappa (as in op_invert)
+      // light: 4 records, beta = 0..3 (up flavor), as returned by op_invert (physical propagator)
       // heavy: 16 records, loop order beta = 0..3, F = 0..1 (source flavor), f = 0..1
       //        (sink flavor), basis of https://arxiv.org/pdf/1005.2042.pdf (index 0 = c, 1 = s),
-      //        raw inverter normalisation (no 2*kappa factor)
+      //        as returned by the doublet inverter (physical propagator / (2 kappa))
       char prop_filename_light[TM_OMEAS_FILENAME_LENGTH];
       char prop_filename_heavy[TM_OMEAS_FILENAME_LENGTH];
       snprintf(prop_filename_light, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons_prop_light.%s", suffix);
@@ -927,6 +932,9 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
         const int sign_hihj[2][2] = {{1, -1}, {-1, 1}};  // sign for the heavy doublet
         // mixed g1 != g2 e_g1*e_g2 = i and Re(i*z) = -Im(z) -> sign -1 with cimag
         const int sign_g1g2[2][2] = {{1, -1}, {-1, -1}};  // sign for the gamma matrices
+        // normalisation C_phys / (2 kappa_q1 kappa_q2) (see write_correlator_header): the heavy
+        // propagator is the physical one / (2 kappa of operator i2), so the heavy-light sums are
+        // divided by the kappa of the light operator i1 only
         for (t = 0; t < T_glob; t++) {
           double *const c = corr + (size_t)t * HM_N_CORR;
           c[0] = +c[0] / vol_fact / 2.0 / optr1->kappa / optr1->kappa;
@@ -937,7 +945,8 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
               for (size_t g1 = 0; g1 < 2; g1++) {
                 for (size_t g2 = 0; g2 < 2; g2++) {
                   const size_t k = hm_heavy_index(hi, hj, g1, g2);
-                  c[k] = -1 * (sign_hihj[hi][hj] * sign_g1g2[g1][g2] * c[k]) / vol_fact;
+                  c[k] = -1 * (sign_hihj[hi][hj] * sign_g1g2[g1][g2] * c[k]) / vol_fact /
+                         optr1->kappa;
                 }
               }
             }
@@ -967,10 +976,10 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
     snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons.%06d", traj);
     ofs = fopen(filename, "w");
     write_correlator_header(ofs, "Heavy meson correlators (HeavyMesons)", id, traj, n_sources,
-                            "pi: C_phys / (2 kappa_l^2) as onlinemeas, KD: C_phys / (2 kappa_h), "
-                            "with C_phys = sum_{x,y} <O(x,t0+t) O(y,t0)^+> / V_s for the "
-                            "propagators of D_W + m_0 + i mu gamma_5 (light) and D_W + m_0 + i "
-                            "mu_sigma gamma_5 tau_1 + mu_delta tau_3 (heavy)",
+                            "C_phys / (2 kappa_q1 kappa_q2) as onlinemeas, with C_phys = "
+                            "sum_{x,y} <O(x,t0+t) O(y,t0)^+> / V_s for the propagators of D_W + "
+                            "m_0 + i mu gamma_5 (light) and D_W + m_0 + i mu_sigma gamma_5 tau_1 + "
+                            "mu_delta tau_3 (heavy)",
                             2, ops, roles, definitions);
 
     // light correlators <PP>, <A0 P>, <V0 P> (onlinemeas types 1, 2, 6)
@@ -1081,17 +1090,19 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  * gamma_5 hermiticity: D_d^{-1} = g5 (D_u^{-1})^+ g5).
  * Per strange operator two inversions:
  *   psi_s = D_s^{-1} xi,  phi_s = D_s'^{-1} gamma_5 xi
- * (normalised with 2*kappa as in op_invert). At maximal twist the pseudoscalar densities of the
- * physical basis are pseudoscalar densities in the twisted basis for (s, d) and (s, s'), and
- * scalar densities for (s', d) and (s, s), which gives the correlators (V_s: spatial volume, Re:
- * the imaginary parts are lattice artefacts and are dropped, see the OS paper)
- *   l = 0 K      (sbar  i g5 d):  + Re sum_x psi_u^+ psi_s          / (V_s 2 kappa_l kappa_s)
- *   l = 1 K0     (s'bar i g5 d):  - Re sum_x psi_u^+ g5 phi_s       / (V_s 2 kappa_l kappa_s)
+ * (as returned by op_invert, i.e. physical propagators). At maximal twist the pseudoscalar
+ * densities of the physical basis are pseudoscalar densities in the twisted basis for (s, d) and
+ * (s, s'), and scalar densities for (s', d) and (s, s), which gives the correlators (Re: the
+ * imaginary parts are lattice artefacts and are dropped, see the OS paper)
+ *   l = 0 K      (sbar  i g5 d):  + Re sum_x psi_u^+ psi_s
+ *   l = 1 K0     (s'bar i g5 d):  - Re sum_x psi_u^+ g5 phi_s
  *   l = 2 eta_s  (sbar  i g5 s, connected only):
- *                                 - Re sum_x psi_s^+ g5 phi_s       / (V_s 2 kappa_s kappa_s)
- *   l = 3 ssbarp (sbar i g5 s'):  + sum_x psi_s^+ psi_s             / (V_s 2 kappa_s kappa_s)
- * K has the normalisation of the light Cpp (onlinemeas type 1): with s = a copy of the light
- * operator, K and ssbarp equal Cpp and K0 and eta_s are the connected neutral pion.
+ *                                 - Re sum_x psi_s^+ g5 phi_s
+ *   l = 3 ssbarp (sbar i g5 s'):  + sum_x psi_s^+ psi_s
+ * each divided by 2 kappa_q1 kappa_q2 V_s (V_s: spatial volume; normalisation of all correlator
+ * files, see write_correlator_header), with the kappa of the strange operator for s, s' and of
+ * operator 0 for d. With s = a copy of the light operator, K and ssbarp equal Cpp (onlinemeas
+ * type 1) and K0 and eta_s are the connected neutral pion.
  * The correlators of this source (time slice t0) are added to the sums over the sources
  * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (strange operator k, time t relative to the source
  * time slice; first = true: first source), on the rank that writes the output; their averages

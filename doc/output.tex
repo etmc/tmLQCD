@@ -45,6 +45,10 @@ feature is switched on. With several sources ({\ttfamily NoSamples} $>1$ or
 {\ttfamily AllTimeSlices = yes}), the correlators are averaged over the sources,
 each relative to its source time slice $t_0$. This also holds for
 {\ttfamily heavy\_mesons.N} and {\ttfamily os\_mesons.N}.
+In all three files the correlators are normalised as $C_\mathrm{phys}/(2\kappa_{q_1}\kappa_{q_2})$, with
+$C_\mathrm{phys}=\sum_{\vec x,\vec y}\langle O(\vec x,t_0+t)\,O(\vec y,t_0)^\dagger\rangle/V_s$
+for the propagators of the physical Dirac operators (e.g.\ $D_W+m_0+i\mu\gamma_5$) and the hopping
+parameters $\kappa_{q_1}$, $\kappa_{q_2}$ of the operators of the two quarks (all equal in a unitary setup).
 
 \subsubsection*{\ttfamily heavy\_mesons.N}
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily HeavyMesons = yes}
@@ -78,7 +82,7 @@ so they differ from {\ttfamily onlinemeas} only by the noise.
 The {\ttfamily KD} lines are the matrix $C^{h_ih_j}_{\Gamma_1\Gamma_2}$ of section~\ref{sec:heavymesons},
 row by row (sink) and column by column (source),
 with {\ttfamily S\_h} $=\sigma_h\bar\chi_d\chi_h$, {\ttfamily P\_h} $=\sigma_h\bar\chi_d i\gamma_5\chi_h$,
-$\sigma_c=-1$, $\sigma_s=+1$. The normalisations are stated in the header.
+$\sigma_c=-1$, $\sigma_s=+1$. The header also states the normalisation.
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}
 LIME files written if {\ttfamily HeavyMesonsWriteSources} or {\ttfamily HeavyMesonsWritePropagators}
@@ -110,7 +114,6 @@ For every operator $s$ in {\ttfamily OSMesonsStrangeOperators}, in this order, t
   \hline
 \end{tabular}
 \end{center}
-The normalisation is the one of type $1$ of {\ttfamily onlinemeas}.
 
 \subsubsection*{\ttfamily os\_mesons\_source/prop\_light/prop\_strange.<suffix>}
 {\sloppy LIME files written if {\ttfamily OSMesonsWriteSources} or {\ttfamily OSMesonsWritePropagators}
