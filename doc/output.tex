@@ -101,7 +101,8 @@ Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily OSMesons = yes}
 (see section~\ref{sec:osmesons}), averaged over the same sources as {\ttfamily onlinemeas.N}.
 The format is the one of {\ttfamily heavy\_mesons.N}.
-For every operator $s$ in {\ttfamily OSMesonsStrangeOperators}, in this order, the file contains
+{\sloppy For every operator $s$ in {\ttfamily OSMesonsStrangeOperators} and then every operator $c$ in
+{\ttfamily OSMesonsCharmOperators}, each in input order, the file contains\par}
 \begin{center}
 \begin{tabular}{lllll}
   \hline
@@ -112,10 +113,15 @@ For every operator $s$ in {\ttfamily OSMesonsStrangeOperators}, in this order, t
   {\ttfamily eta\_s} & $s$ & $s$ & {\ttfamily S S} & $\eta_s$ (connected) \\
   {\ttfamily ssbarp} & $s$ & $s$ & {\ttfamily P P} & $s\bar s'$ \\
   \hline
+  {\ttfamily D}      & $c$ & $0$ & {\ttfamily P P} & $D^\pm$ \\
+  {\ttfamily D0}     & $c$ & $0$ & {\ttfamily S S} & $D^0$ \\
+  {\ttfamily eta\_c} & $c$ & $c$ & {\ttfamily S S} & $\eta_c$ (connected) \\
+  {\ttfamily ccbarp} & $c$ & $c$ & {\ttfamily P P} & $c\bar c'$ \\
+  \hline
 \end{tabular}
 \end{center}
 
-\subsubsection*{\ttfamily os\_mesons\_source/prop\_light/prop\_strange.<suffix>}
+\subsubsection*{\ttfamily os\_mesons\_source/prop\_light/prop\_strange/prop\_charm.<suffix>}
 {\sloppy LIME files written if {\ttfamily OSMesonsWriteSources} or {\ttfamily OSMesonsWritePropagators}
 is set, one set of files per source, with the suffix of the heavy-meson LIME files.
 Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.\par}
@@ -124,6 +130,7 @@ Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.\pa
 \item {\ttfamily os\_mesons\_prop\_light}: 1 record, the light propagator $\psi_u$ ($+\mu_\ell$).
 \item {\ttfamily os\_mesons\_prop\_strange.opXX}: 2 records per strange operator {\ttfamily XX},
   $\psi_s$ ($s$ on $\xi$) and $\phi_s$ ($s'$ on $\gamma_5\xi$).
+\item {\ttfamily os\_mesons\_prop\_charm.opXX}: the same for every charm operator {\ttfamily XX}.
 \end{itemize}
 
 %%% Local Variables: 

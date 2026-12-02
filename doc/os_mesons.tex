@@ -12,6 +12,8 @@ $s\bar s'$ meson with Osterwalder-Seiler (OS) valence strange quarks~\cite{Frezz
 as defined in Ref.~\cite{Ottnad:2015hva}. It does so for every operator listed in
 {\ttfamily OSMesonsStrangeOperators}, e.g.\ for several values of the strange quark mass
 as needed for the kaon or $\eta_s$ matching of Ref.~\cite{Ottnad:2015hva}.
+For every operator listed in {\ttfamily OSMesonsCharmOperators} it computes the same correlators with
+OS charm quarks, i.e.\ of the $D^\pm$, the $D^0$, the connected $\eta_c$ and the $c\bar c'$ meson.
 The source and the light propagator of the light correlators described above are reused.
 The input keywords are listed in section~\ref{sec:onlinemeasinput} and the output
 files in section~\ref{sec:output}.
@@ -33,6 +35,10 @@ of equal modulus and opposite sign,
 \end{equation}
 The strange quarks should have the $\kappa$ and $c_{sw}$ of the light quark; otherwise a warning is printed.
 The program stops if $\mu_\ell=0$ or if $\mu_s$ and $\mu_\ell$ have opposite signs (see below).
+The operators in {\ttfamily OSMesonsCharmOperators} define the OS charm quarks $c$ and $c'$ ($\pm\mu_c$)
+in the same way. They are computed exactly like the strange quarks, so everything below holds for them
+with $s\to c$; only the labels ({\ttfamily D}, {\ttfamily D0}, {\ttfamily eta\_c}, {\ttfamily ccbarp})
+and the name of the propagator files differ.
 
 \paragraph{Operators.}
 In the physical basis, the measured mesons are~\cite{Ottnad:2015hva}
@@ -153,9 +159,10 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
         of the strange operator is not used. Both inversions start from a zero initial guess;
         the settings of the operator are restored afterwards.
   \item Output: one self-describing file {\ttfamily os\_mesons.N} per trajectory {\ttfamily N}
-        (section~\ref{sec:output}), with the lines of the table for every strange operator.
+        (section~\ref{sec:output}), with the lines of the table for every strange operator,
+        then for every charm operator.
         The correlators are averaged over the sources as in {\ttfamily onlinemeas.N}:
-        the sums over the sources are kept per strange operator and written after the last source.
+        the sums over the sources are kept per OS quark and written after the last source.
         {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\psi_u$,
         $\psi_s$ and $\phi_s$.
 \end{itemize}

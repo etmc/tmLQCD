@@ -134,37 +134,78 @@ static void write_labelled_correlator(FILE *const ofs, const char *const label, 
   write_correlator(ofs, prefix, c_sum, stride, n_sources, T_glob);
 }
 
+// OS-meson correlators per time slice, l = 0..3: K, K0, eta_s (connected), ssbarp for a strange
+// quark, D, D0, eta_c (connected), ccbarp for a charm quark, see os_mesons_measurement
+#define OS_N_CORR 4
+
+// OS quark flavours. The OS quarks k = 0, 1, ... of a correlator measurement are the operators of
+// OSMesonsStrangeOperators followed by those of OSMesonsCharmOperators (input order). Strange and
+// charm quarks are computed in the same way, they differ only in these names.
+enum { OS_STRANGE, OS_CHARM };
+static const struct {
+  const char *name;               // quark (role in the header of os_mesons.<traj>)
+  const char *keyword;            // input keyword of the operator list
+  const char *label[OS_N_CORR];   // labels of the correlators l in os_mesons.<traj>
+  const char *definition;         // their definition (header line)
+} os_flavour[2] = {
+    {"strange",
+     "OSMesonsStrangeOperators",
+     {"K", "K0", "eta_s", "ssbarp"},
+     "K = sbar i g5 d, K0 = s'bar i g5 d, eta_s = sbar i g5 s'' (connected), ssbarp = sbar i g5 "
+     "s' (physical basis, see doc/os_mesons.tex)"},
+    {"charm",
+     "OSMesonsCharmOperators",
+     {"D", "D0", "eta_c", "ccbarp"},
+     "D = cbar i g5 d, D0 = c'bar i g5 d, eta_c = cbar i g5 c'' (connected), ccbarp = cbar i g5 "
+     "c' (physical basis, see doc/os_mesons.tex)"}};
+
+// number of OS quarks of the measurement meas, and flavour and operator index of the OS quark k
+static inline int os_no_quarks(const measurement *const meas) {
+  return meas->no_os_strange_operators + meas->no_os_charm_operators;
+}
+static inline int os_quark_flavour(const measurement *const meas, const int k) {
+  return (k < meas->no_os_strange_operators) ? OS_STRANGE : OS_CHARM;
+}
+static inline int os_quark_operator(const measurement *const meas, const int k) {
+  return (k < meas->no_os_strange_operators)
+             ? meas->os_strange_operators[k]
+             : meas->os_charm_operators[k - meas->no_os_strange_operators];
+}
+
 // whether the correlator measurement id uses operator i: 0 is the light quark, 1 the heavy
-// doublet (HeavyMesons = yes), the operators in OSMesonsStrangeOperators the OS strange quarks
-// (OSMesons = yes)
+// doublet (HeavyMesons = yes), the operators in OSMesonsStrangeOperators and
+// OSMesonsCharmOperators the OS quarks (OSMesons = yes)
 static bool correlators_uses_operator(const int id, const int i) {
   const measurement *const meas = &measurement_list[id];
   if (i == 0 || (i == 1 && meas->measure_heavy_mesons)) {
     return true;
   }
-  for (int k = 0; meas->measure_os_mesons && k < meas->no_os_strange_operators; k++) {
-    if (meas->os_strange_operators[k] == i) {
+  for (int k = 0; meas->measure_os_mesons && k < os_no_quarks(meas); k++) {
+    if (os_quark_operator(meas, k) == i) {
       return true;
     }
   }
   return false;
 }
 
-// checks the input of the Osterwalder-Seiler (OS) strange quarks of the correlator measurement id
-// (OSMesons = yes), the type of the light quark operator 0 is checked before: fatal error if
-// OSMesonsStrangeOperators is not given, if the light quark has 2KappaMu = 0, or if an entry is 0,
-// not defined, not of type TMWILSON or CLOVER, has 2KappaMu = 0 (the default if 2KappaMu is
-// missing) or 2KappaMu of the opposite sign of the light quark, or is listed more than once.
-// At maximal twist, types 1 and 2 of the output (K+-, K0) are pseudoscalar correlators only if s
-// is twisted like the light quark (u) and s' like d; otherwise (opposite sign, or an untwisted
-// light quark) they are not (opposite sign: scalar correlators). With print_warnings, warnings if
-// kappa or c_sw differ from the light quark.
+// checks the input of the Osterwalder-Seiler (OS) strange and charm quarks of the correlator
+// measurement id (OSMesons = yes), the type of the light quark operator 0 is checked before:
+// fatal error if neither OSMesonsStrangeOperators nor OSMesonsCharmOperators is given, if the
+// light quark has 2KappaMu = 0, or if an entry is 0, not defined, not of type TMWILSON or CLOVER,
+// has 2KappaMu = 0 (the default if 2KappaMu is missing) or 2KappaMu of the opposite sign of the
+// light quark, or is listed more than once (also in both lists).
+// At maximal twist, the correlators K+-, K0 (D+-, D0) are pseudoscalar correlators only if s (c)
+// is twisted like the light quark (u) and s' (c') like d; otherwise (opposite sign, or an
+// untwisted light quark) they are not (opposite sign: scalar correlators). With print_warnings,
+// warnings if kappa or c_sw differ from the light quark.
 static void os_mesons_check_input(const int id, const bool print_warnings) {
   const measurement *const meas = &measurement_list[id];
   char error[500];
-  if (meas->no_os_strange_operators == 0) {
+  if (os_no_quarks(meas) == 0) {
     snprintf(error, sizeof(error),
-             "OSMesons = yes, but no OSMesonsStrangeOperators given in measurement %d", id);
+             "OSMesons = yes, but neither OSMesonsStrangeOperators nor OSMesonsCharmOperators "
+             "given in measurement %d",
+             id);
     fatal_error(error, __func__);
   }
   const operator*const optr_l = &operator_list[0];
@@ -177,8 +218,9 @@ static void os_mesons_check_input(const int id, const bool print_warnings) {
   }
   // c_sw of the clover term (none for TMWILSON and WILSON)
   const double csw_l = (optr_l->type == CLOVER) ? optr_l->c_sw : 0.0;
-  for (int k = 0; k < meas->no_os_strange_operators; k++) {
-    const int i = meas->os_strange_operators[k];
+  for (int k = 0; k < os_no_quarks(meas); k++) {
+    const int i = os_quark_operator(meas, k);
+    const int f = os_quark_flavour(meas, k);
     const char *problem = NULL;
     if (i == 0) {
       problem = "is the light quark operator";
@@ -189,32 +231,34 @@ static void os_mesons_check_input(const int id, const bool print_warnings) {
     } else if (operator_list[i].mu == 0.0) {
       problem = "has 2KappaMu = 0 (2KappaMu missing?)";
     } else if (operator_list[i].mu * optr_l->mu < 0.0) {
-      problem =
-          "has 2KappaMu of the opposite sign of the light quark operator 0 (the sign of s must be "
-          "the one of the light quark, s' gets the opposite sign)";
+      problem = (f == OS_STRANGE)
+                    ? "has 2KappaMu of the opposite sign of the light quark operator 0 (the sign "
+                      "of s must be the one of the light quark, s' gets the opposite sign)"
+                    : "has 2KappaMu of the opposite sign of the light quark operator 0 (the sign "
+                      "of c must be the one of the light quark, c' gets the opposite sign)";
     } else {
       for (int l = 0; l < k; l++) {
-        if (meas->os_strange_operators[l] == i) {
-          problem = "is listed more than once";
+        if (os_quark_operator(meas, l) == i) {
+          problem = (os_quark_flavour(meas, l) == f) ? "is listed more than once"
+                                                     : "is also listed in OSMesonsStrangeOperators";
         }
       }
     }
     if (problem != NULL) {
-      snprintf(error, sizeof(error),
-               "OS strange quark operator %d (OSMesonsStrangeOperators of measurement %d) %s", i,
-               id, problem);
+      snprintf(error, sizeof(error), "OS %s quark operator %d (%s of measurement %d) %s",
+               os_flavour[f].name, i, os_flavour[f].keyword, id, problem);
       fatal_error(error, __func__);
     }
 
-    const operator*const optr_s = &operator_list[i];
-    const double csw_s = (optr_s->type == CLOVER) ? optr_s->c_sw : 0.0;
+    const operator*const optr_q = &operator_list[i];
+    const double csw_q = (optr_q->type == CLOVER) ? optr_q->c_sw : 0.0;
     if (print_warnings && g_proc_id == 0 &&
-        (optr_s->kappa != optr_l->kappa || csw_s != csw_l)) {
+        (optr_q->kappa != optr_l->kappa || csw_q != csw_l)) {
       fprintf(stderr,
-              "Warning! OS strange quark operator %d: kappa = %.16e, c_sw = %.16e differ from "
+              "Warning! OS %s quark operator %d: kappa = %.16e, c_sw = %.16e differ from "
               "the light quark operator 0: kappa = %.16e, c_sw = %.16e (c_sw = 0: no clover "
               "term)!\n",
-              i, optr_s->kappa, csw_s, optr_l->kappa, csw_l);
+              os_flavour[f].name, i, optr_q->kappa, csw_q, optr_l->kappa, csw_l);
     }
   }
 }
@@ -230,7 +274,7 @@ static void os_mesons_check_input(const int id, const bool print_warnings) {
 // 1..CORRELATORS_MAX_SAMPLES (unless AllTimeSlices = yes, which overrides NoSamples), if the light
 // quark operator 0 is not defined or not of type TMWILSON, WILSON or CLOVER, if HeavyMesons = yes
 // and the heavy doublet operator 1 is not defined or not of type DBTMWILSON or DBCLOVER, or for
-// invalid OS strange quark input (OSMesons = yes, see os_mesons_check_input). With
+// invalid OS quark input (OSMesons = yes, see os_mesons_check_input). With
 // print_warnings, also the warnings of os_mesons_check_input and a warning for operators that are
 // not used.
 void correlators_check_input(const int id, const bool print_warnings) {
@@ -274,15 +318,11 @@ void correlators_check_input(const int id, const bool print_warnings) {
     if (!first) {
       fprintf(stderr,
               " not used by the correlator online measurement (it uses operator 0 for the light "
-              "quark, 1 for the heavy doublet with HeavyMesons = yes and OSMesonsStrangeOperators "
-              "with OSMesons = yes)!\n");
+              "quark, 1 for the heavy doublet with HeavyMesons = yes and OSMesonsStrangeOperators, "
+              "OSMesonsCharmOperators with OSMesons = yes)!\n");
     }
   }
 }
-
-// OS-meson correlators per time slice, l = 0..3: K, K0, eta_s (connected), ssbarp, see
-// os_mesons_measurement
-#define OS_N_CORR 4
 
 static void os_mesons_measurement(const int id, const char *const suffix, const int t0,
                                   spinor *const xi[2], spinor *const psi_u[2],
@@ -345,7 +385,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
   double *const c_sum = calloc((size_t)3 * T_glob, sizeof(double));
   double *const c_sum_os =
       measurement_list[id].measure_os_mesons
-          ? calloc((size_t)measurement_list[id].no_os_strange_operators * T_glob * OS_N_CORR,
+          ? calloc((size_t)os_no_quarks(&measurement_list[id]) * T_glob * OS_N_CORR,
                    sizeof(double))
           : NULL;
   for (int sample = 0; sample < max_samples; sample++) {
@@ -1033,7 +1073,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   return;
 }
 
-// contractions of the OS-meson measurement for one strange quark: adds the sums over the local
+// contractions of the OS-meson measurement for one OS quark: adds the sums over the local
 // spatial sites of every local time slice t to corr_thr[thread][t][k], i.e. per-thread partial
 // sums (signs and normalisations are applied after the sums over the threads and ranks).
 // Even-odd fields (index 0: even, 1: odd), see os_mesons_measurement:
@@ -1082,13 +1122,16 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  * Osterwalder-Seiler (OS) meson correlators, see the OS paper:
  * K. Ottnad et al., Nucl. Phys. B 896 (2015) 470, eqs. (4), (5), (7)
  *
- * One OS strange valence quark per operator in OSMesonsStrangeOperators (twisted mass
- * D_q = D_W + m_0 + i mu_q gamma_5): s with +mu_s and s' with -mu_s, where 2*kappa*mu_s is the
- * 2KappaMu of the operator (same sign as the light quark, see os_mesons_check_input). The source
+ * One OS strange valence quark per operator in OSMesonsStrangeOperators and one OS charm
+ * valence quark per operator in OSMesonsCharmOperators (the OS quarks, see os_flavour). Both are
+ * computed in the same way; written below for strange (for charm: s -> c and K, K0, eta_s,
+ * ssbarp -> D, D0, eta_c, ccbarp). Twisted mass D_q = D_W + m_0 + i mu_q gamma_5: s with +mu_s
+ * and s' with -mu_s, where 2*kappa*mu_s is the 2KappaMu of the operator (same sign as the light
+ * quark, see os_mesons_check_input). The source
  * xi (time slice t0, undiluted) and the light propagator psi_u = D_u^{-1} xi (light operator 0,
  * +mu_l) of the light measurement are reused (one-end trick, the d quark (-mu_l) enters via
  * gamma_5 hermiticity: D_d^{-1} = g5 (D_u^{-1})^+ g5).
- * Per strange operator two inversions:
+ * Per OS quark two inversions:
  *   psi_s = D_s^{-1} xi,  phi_s = D_s'^{-1} gamma_5 xi
  * (as returned by op_invert, i.e. physical propagators). At maximal twist the pseudoscalar
  * densities of the physical basis are pseudoscalar densities in the twisted basis for (s, d) and
@@ -1104,7 +1147,7 @@ static void os_mesons_contractions(double *const corr_thr, spinor *const psi_u[2
  * operator 0 for d. With s = a copy of the light operator, K and ssbarp equal Cpp (onlinemeas
  * type 1) and K0 and eta_s are the connected neutral pion.
  * The correlators of this source (time slice t0) are added to the sums over the sources
- * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (strange operator k, time t relative to the source
+ * c_sum_os[(k * T_glob + t) * OS_N_CORR + l] (OS quark k, time t relative to the source
  * time slice; first = true: first source), on the rank that writes the output; their averages
  * are written by os_mesons_write into os_mesons.<traj>. The source and propagator files of this
  * source are os_mesons_*.<suffix>.
@@ -1119,7 +1162,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
   const int T_glob = g_nproc_t * T;
   char filename[TM_OMEAS_FILENAME_LENGTH];
 
-  // source gamma_5 xi of s' and the strange propagators: passed to the inverters, whose
+  // source gamma_5 xi of s' and the OS propagators: passed to the inverters, whose
   // Hopping_Matrix exchanges the boundary into the field itself without halfspinor
   // -> they need the halo, i.e. VOLUMEPLUSRAND/2 (calloc: zero-initialised)
   spinor *g5_xi[2], *psi_s[2], *phi_s[2];
@@ -1157,13 +1200,15 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     tm_stopwatch_pop(&g_timers, 0, 1, "");
   }
 
-  for (int k = 0; k < meas->no_os_strange_operators; k++) {
-    const int i_op = meas->os_strange_operators[k];
+  for (int k = 0; k < os_no_quarks(meas); k++) {
+    const int i_op = os_quark_operator(meas, k);
+    const char *const name = os_flavour[os_quark_flavour(meas, k)].name;
     operator* const optr = & operator_list[i_op];
     const double mu_s = optr->mu;
     if (g_debug_level > 1 && g_proc_id == 0) {
-      printf("# OS strange quark operator %d: kappa = %.12f, mu = %.12f (s), %.12f (s')\n", i_op,
-             optr->kappa, mu_s / 2. / optr->kappa, -mu_s / 2. / optr->kappa);
+      printf("# OS %s quark operator %d: kappa = %.12f, mu = %.12f (%c), %.12f (%c')\n", name,
+             i_op, optr->kappa, mu_s / 2. / optr->kappa, name[0], -mu_s / 2. / optr->kappa,
+             name[0]);
     }
     // the settings of the operator are restored after the inversions
     const int down_prop = optr->DownProp;
@@ -1204,10 +1249,10 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
     optr->prop0 = prop0;
     optr->prop1 = prop1;
 
-    // strange propagators: 2 records, psi_s (s on xi) and phi_s (s' on gamma_5 xi)
+    // OS propagators: 2 records, psi_s (s on xi) and phi_s (s' on gamma_5 xi)
     if (meas->write_os_mesons_props) {
       tm_stopwatch_push(&g_timers, "writing_propagators", "");
-      snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons_prop_strange.op%02d.%s", i_op,
+      snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "os_mesons_prop_%s.op%02d.%s", name, i_op,
                suffix);
       write_eo_spinor_field(filename, psi_s[0], psi_s[1], 0);
       write_eo_spinor_field(filename, phi_s[0], phi_s[1], 1);
@@ -1256,7 +1301,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
       add_to_sum_over_sources(c_sum_os + (size_t)k * T_glob * OS_N_CORR, corr, OS_N_CORR, t0,
                               T_glob, first);
     }
-  }  // strange operators
+  }  // OS quarks
 
   for (int i_eo = 0; i_eo < 2; i_eo++) {
     free(g5_xi[i_eo]);
@@ -1274,8 +1319,8 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 
 // writes the averages over n_sources sources of the OS-meson correlators of the correlator
 // measurement id (sums c_sum_os, see os_mesons_measurement) into the self-describing file
-// os_mesons.<traj> on the rank that writes the output: per strange operator (in the order of
-// OSMesonsStrangeOperators) the lines of K, K0, eta_s and ssbarp
+// os_mesons.<traj> on the rank that writes the output: per OS quark (strange operators, then charm
+// operators, each in input order) the lines of K, K0, eta_s and ssbarp (D, D0, eta_c and ccbarp)
 static void os_mesons_write(const int id, const int traj, const double *const c_sum_os,
                             const int n_sources) {
   if (g_mpi_time_rank != 0 || g_proc_coords[0] != 0) {
@@ -1283,20 +1328,25 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
   }
   const measurement *const meas = &measurement_list[id];
   const int T_glob = g_nproc_t * T;
-  // operators: the light quark and the OS strange quarks
-  int ops[1 + max_no_os_strange_operators] = {0};
-  const char *roles[1 + max_no_os_strange_operators] = {"light"};
-  for (int k = 0; k < meas->no_os_strange_operators; k++) {
-    ops[1 + k] = meas->os_strange_operators[k];
-    roles[1 + k] = "strange";
+  // operators: the light quark and the OS quarks
+  int ops[1 + max_no_os_strange_operators + max_no_os_charm_operators] = {0};
+  const char *roles[1 + max_no_os_strange_operators + max_no_os_charm_operators] = {"light"};
+  for (int k = 0; k < os_no_quarks(meas); k++) {
+    ops[1 + k] = os_quark_operator(meas, k);
+    roles[1 + k] = os_flavour[os_quark_flavour(meas, k)].name;
   }
-  static const char *const definitions[] = {
-      "interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi",
-      "K = sbar i g5 d, K0 = s'bar i g5 d, eta_s = sbar i g5 s'' (connected), ssbarp = sbar i g5 "
-      "s' (physical basis, see doc/os_mesons.tex)",
-      NULL};
-  // label, twisted-basis interpolator (sink = source) and lighter quark of the correlators l
-  static const char *const label[OS_N_CORR] = {"K", "K0", "eta_s", "ssbarp"};
+  // definitions of the interpolators and of the labels of the flavours that are measured
+  const char *definitions[4] = {"interpolators (twisted basis): P = chibar i gamma_5 chi, S = "
+                                "chibar chi"};
+  int n_def = 1;
+  if (meas->no_os_strange_operators > 0) {
+    definitions[n_def++] = os_flavour[OS_STRANGE].definition;
+  }
+  if (meas->no_os_charm_operators > 0) {
+    definitions[n_def++] = os_flavour[OS_CHARM].definition;
+  }
+  definitions[n_def] = NULL;
+  // twisted-basis interpolator (sink = source) and lighter quark of the correlators l
   static const char *const interpolator[OS_N_CORR] = {"P", "S", "S", "P"};
   const bool with_light[OS_N_CORR] = {true, true, false, false};
 
@@ -1307,9 +1357,10 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
                           "C_phys / (2 kappa_q1 kappa_q2) as onlinemeas type 1, with C_phys = "
                           "sum_{x,y} <O(x,t0+t) O(y,t0)^+> / V_s for the propagators of "
                           "D_W + m_0 + i mu gamma_5",
-                          1 + meas->no_os_strange_operators, ops, roles, definitions);
-  for (int k = 0; k < meas->no_os_strange_operators; k++) {
-    const int i_op = meas->os_strange_operators[k];
+                          1 + os_no_quarks(meas), ops, roles, definitions);
+  for (int k = 0; k < os_no_quarks(meas); k++) {
+    const int i_op = os_quark_operator(meas, k);
+    const char *const *const label = os_flavour[os_quark_flavour(meas, k)].label;
     for (size_t l = 0; l < OS_N_CORR; l++) {
       write_labelled_correlator(ofs, label[l], i_op, with_light[l] ? 0 : i_op, interpolator[l],
                                 interpolator[l], c_sum_os + (size_t)k * T_glob * OS_N_CORR + l,

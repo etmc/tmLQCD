@@ -36,8 +36,8 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
                                    const int i2);
 
 /* checks the operators of the correlator measurement id (light quark, heavy doublet with
- * HeavyMesons = yes, OS strange quarks with OSMesons = yes): fatal error for invalid input, with
- * print_warnings also warnings (see correlators.c) */
+ * HeavyMesons = yes, OS strange and charm quarks with OSMesons = yes): fatal error for invalid
+ * input, with print_warnings also warnings (see correlators.c) */
 void correlators_check_input(const int id, const bool print_warnings);
 
 /*

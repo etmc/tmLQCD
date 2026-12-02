@@ -3144,6 +3144,7 @@ static inline double fltlist_next_token(int * const list_end){
 
   meas->measure_os_mesons = 0;
   meas->no_os_strange_operators = 0;
+  meas->no_os_charm_operators = 0;
   meas->write_os_mesons_sources = 0;
   meas->write_os_mesons_props = 0;
 
@@ -3267,6 +3268,43 @@ static inline double fltlist_next_token(int * const list_end){
     }
     free(input_copy);
     if( meas->no_os_strange_operators == 0 ){
+      snprintf(error_message, ERR_MSG_LEN, "%s: no operator index given in line %d!\n",
+               paramname, line_of_file);
+      yy_fatal_error(error_message);
+    }
+  }
+  {SPC}*OSMesonsCharmOperators{EQL}{STRLIST} {
+    // comma-separated list of operator indices; whether the operators exist and are suitable is
+    // checked in the measurement (operators may be defined after the measurement)
+    char paramname[100];
+    char token[100];
+    char error_message[ERR_MSG_LEN];
+    char * input_copy = (char*)NULL;
+    int list_end = 0;
+    meas->no_os_charm_operators = 0;
+    strlist_tokenize(yytext, &input_copy, paramname, 100);
+    strlist_next_token(&list_end, token, 100);
+    while( list_end != 1 ){
+      char * end = (char*)NULL;
+      const long index = strtol(token, &end, 10);
+      if( *end != '\0' || index < 0 || index >= max_no_operators ){
+        snprintf(error_message, ERR_MSG_LEN, "%s: '%s' in line %d is not a valid operator index!\n",
+                 paramname, token, line_of_file);
+        yy_fatal_error(error_message);
+      }
+      if( meas->no_os_charm_operators >= max_no_os_charm_operators ){
+        snprintf(error_message, ERR_MSG_LEN, "%s: more than %d operators in line %d, increase "
+                 "max_no_os_charm_operators in meas/measurements.h!\n",
+                 paramname, max_no_os_charm_operators, line_of_file);
+        yy_fatal_error(error_message);
+      }
+      meas->os_charm_operators[meas->no_os_charm_operators] = (int)index;
+      meas->no_os_charm_operators++;
+      if(myverbose) printf("  OS charm quark operator %ld added in line %d, measurement id=%d\n", index, line_of_file, meas->id);
+      strlist_next_token(&list_end, token, 100);
+    }
+    free(input_copy);
+    if( meas->no_os_charm_operators == 0 ){
       snprintf(error_message, ERR_MSG_LEN, "%s: no operator index given in line %d!\n",
                paramname, line_of_file);
       yy_fatal_error(error_message);
