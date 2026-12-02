@@ -793,7 +793,7 @@ where {\ttfamily TYPE} can be currently one of the following:
   \begin{itemize}
   \item {\ttfamily HeavyMesons} \\
     {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the $K$ and $D$ correlators
-    are computed in addition. This needs two operators in the input file: the first one of type
+    are computed in addition and written to {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}). This needs two operators in the input file: the first one of type
     {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER} (light doublet),
     the second one of type {\ttfamily DBTMWILSON} or {\ttfamily DBCLOVER} (heavy doublet).
     The heavy-light correlators use the same source time slices as the light correlators,

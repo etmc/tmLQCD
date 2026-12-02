@@ -84,10 +84,11 @@ static void write_correlator(FILE *const ofs, const char *const prefix, const do
   fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources, 0.0);
 }
 
-// The OS-meson correlators are written into a self-describing file (see doc/output.tex): a header
-// of '#' lines (measurement, sources, lattice, normalisation, operators, definitions of the
-// labels) and the lines "label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)", where q1, q2 are the
-// operator indices of the two quarks and sink, source the interpolators.
+// The heavy- and OS-meson correlators are written into self-describing files (see
+// doc/output.tex): a header of '#' lines (measurement, sources, lattice, normalisation,
+// operators, definitions of the labels) and the lines
+// "label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)", where q1, q2 are the operator indices of
+// the two quarks (heavier first) and sink, source the interpolators.
 
 // writes the header of a self-describing correlator file: title, number of sources, lattice,
 // normalisation, the table of the operators ops[0..n_ops-1] with their roles, the lines of
@@ -523,9 +524,9 @@ static void write_eo_spinor_field(char *filename, spinor *even, spinor *odd, con
   destruct_writer(writer);
 }
 
-// correlators of the heavy-meson measurement per time slice: 3 light (Cpp, Cpa, Cp4) at 0..2 and
-// 16 heavy at hm_heavy_index(hi, hj, g1, g2): 16 = (2*2)_{h_1 h_2} * (2*2)_{Gamma_1 Gamma_2},
-// hi: c,s, Gamma = 1, gamma_5
+// correlators of the heavy-meson measurement per time slice: 3 light (Cpp, Cpa, Cp4; pi with
+// sink P, A0, V0) at 0..2 and 16 heavy-light (KD) at hm_heavy_index(hi, hj, g1, g2):
+// 16 = (2*2)_{h_1 h_2} * (2*2)_{Gamma_1 Gamma_2}, hi: c,s, Gamma = 1, gamma_5
 #define HM_LIGHT 3
 #define HM_N_CORR (HM_LIGHT + 16)
 static inline size_t hm_heavy_index(const size_t hi, const size_t hj, const size_t g1,
@@ -951,27 +952,44 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
     }  // for(max_time_slices)
   }  // for(max_samples)
 
-  /* write the averages over the sources into a file */
+  /* write the averages over the sources into the self-describing file heavy_mesons.<traj> */
   if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
+    const int ops[2] = {i1, i2};
+    const char *const roles[2] = {"light", "heavy"};
+    static const char *const definitions[] = {
+        "interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi, A0 = chibar "
+        "gamma_0 gamma_5 chi, V0 = chibar gamma_0 chi",
+        "pi = dbar u: sink P, A0, V0 and source P as onlinemeas types 1, 2, 6 (same estimators "
+        "and phases), from the spin-diluted source of this measurement",
+        "KD = dbar h, h = c, s: S_h = sigma_h dbar h, P_h = sigma_h dbar i g5 h, sigma_c = -1, "
+        "sigma_s = +1, heavy doublet in the basis of doc/heavy_mesons.tex",
+        NULL};
     snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons.%06d", traj);
     ofs = fopen(filename, "w");
-    char prefix[32];
+    write_correlator_header(ofs, "Heavy meson correlators (HeavyMesons)", id, traj, n_sources,
+                            "pi: C_phys / (2 kappa_l^2) as onlinemeas, KD: C_phys / (2 kappa_h), "
+                            "with C_phys = sum_{x,y} <O(x,t0+t) O(y,t0)^+> / V_s for the "
+                            "propagators of D_W + m_0 + i mu gamma_5 (light) and D_W + m_0 + i "
+                            "mu_sigma gamma_5 tau_1 + mu_delta tau_3 (heavy)",
+                            2, ops, roles, definitions);
 
-    // light correlators Cpp, Cpa, Cp4
-    const int light_id[HM_LIGHT] = {1, 2, 6};
+    // light correlators <PP>, <A0 P>, <V0 P> (onlinemeas types 1, 2, 6)
+    static const char *const light_sink[HM_LIGHT] = {"P", "A0", "V0"};
     for (size_t k = 0; k < HM_LIGHT; k++) {
-      snprintf(prefix, sizeof(prefix), "%d  1", light_id[k]);
-      write_correlator(ofs, prefix, c_sum + k, HM_N_CORR, n_sources, T_glob);
+      write_labelled_correlator(ofs, "pi", i1, i1, light_sink[k], "P", c_sum + k, HM_N_CORR,
+                                n_sources, T_glob);
     }
 
-    // heavy mesons correlators
+    // heavy-light 4x4 matrix: sink (hi, g1) and source (hj, g2), each in the order S_c, P_c,
+    // S_s, P_s
+    static const char *const hl_operator[2][2] = {{"S_c", "P_c"}, {"S_s", "P_s"}};  // [h][g]
     for (size_t hi = 0; hi < 2; hi++) {
-      for (size_t hj = 0; hj < 2; hj++) {
-        for (size_t g1 = 0; g1 < 2; g1++) {
+      for (size_t g1 = 0; g1 < 2; g1++) {
+        for (size_t hj = 0; hj < 2; hj++) {
           for (size_t g2 = 0; g2 < 2; g2++) {
-            snprintf(prefix, sizeof(prefix), "%zu  %zu  %zu  %zu", hi, hj, g1, g2);
-            write_correlator(ofs, prefix, c_sum + hm_heavy_index(hi, hj, g1, g2), HM_N_CORR,
-                             n_sources, T_glob);
+            write_labelled_correlator(ofs, "KD", i2, i1, hl_operator[hi][g1], hl_operator[hj][g2],
+                                      c_sum + hm_heavy_index(hi, hj, g1, g2), HM_N_CORR,
+                                      n_sources, T_glob);
           }
         }
       }

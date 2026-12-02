@@ -49,14 +49,36 @@ each relative to its source time slice $t_0$. This also holds for
 \subsubsection*{\ttfamily heavy\_mesons.N}
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily HeavyMesons = yes}
 (see section~\ref{sec:heavymesons}), averaged over the sources as {\ttfamily onlinemeas.N}.
-The file first contains the light correlators of type $1$, $2$, $6$ in the
-{\ttfamily onlinemeas} format. It is followed by 16 blocks with lines
+The file is self-describing. A header of lines starting with {\ttfamily \#} gives the measurement,
+the trajectory, the number of sources, the lattice size, the normalisation, a table of the operators
+used (index, quark, $\kappa$, {\ttfamily 2KappaMu} or {\ttfamily 2KappaMuBar}, {\ttfamily 2KappaEpsBar}, $c_{sw}$)
+and the meaning of the labels. It is followed by the lines
 \begin{verbatim}
-  hi  hj  g1  g2  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
+  label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
 \end{verbatim}
-where {\ttfamily hi}, {\ttfamily hj} $=0,1$ stand for $c$, $s$
-and {\ttfamily g1}, {\ttfamily g2} $=0,1$ for $\Gamma=1\!\!1$, $\gamma_5$
-(sink, source). At $t=0$ and $t=T/2$ the last column is $0$.
+where {\ttfamily q1}, {\ttfamily q2} are the operator indices of the two quarks, the heavier first
+($0$: the light quark), and {\ttfamily sink}, {\ttfamily source} the interpolating operators in the twisted basis.
+At $t=0$ and $t=T/2$ the last column is $0$. The file contains
+\begin{center}
+\begin{tabular}{llllll}
+  \hline
+  label & q1 & q2 & sink & source & correlators \\
+  \hline
+  {\ttfamily pi} & $0$ & $0$ & {\ttfamily P}, {\ttfamily A0}, {\ttfamily V0} & {\ttfamily P} & light pseudoscalar \\
+  {\ttfamily KD} & $1$ & $0$ & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
+                 & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s} & $4\times4$ $K$/$D$ matrix \\
+  \hline
+\end{tabular}
+\end{center}
+with {\ttfamily P} $=\bar\chi i\gamma_5\chi$, {\ttfamily S} $=\bar\chi\chi$,
+{\ttfamily A0} $=\bar\chi\gamma_0\gamma_5\chi$ and {\ttfamily V0} $=\bar\chi\gamma_0\chi$.
+The {\ttfamily pi} lines are the types $1$, $2$, $6$ of {\ttfamily onlinemeas} (same estimators, phases and
+normalisation), computed from the spin-diluted source of the heavy-meson measurement,
+so they differ from {\ttfamily onlinemeas} only by the noise.
+The {\ttfamily KD} lines are the matrix $C^{h_ih_j}_{\Gamma_1\Gamma_2}$ of section~\ref{sec:heavymesons},
+row by row (sink) and column by column (source),
+with {\ttfamily S\_h} $=\sigma_h\bar\chi_d\chi_h$, {\ttfamily P\_h} $=\sigma_h\bar\chi_d i\gamma_5\chi_h$,
+$\sigma_c=-1$, $\sigma_s=+1$. The normalisations are stated in the header.
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}
 LIME files written if {\ttfamily HeavyMesonsWriteSources} or {\ttfamily HeavyMesonsWritePropagators}
@@ -74,17 +96,7 @@ Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.
 \subsubsection*{\ttfamily os\_mesons.N}
 Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily OSMesons = yes}
 (see section~\ref{sec:osmesons}), averaged over the same sources as {\ttfamily onlinemeas.N}.
-The file is self-describing. A header of lines starting with {\ttfamily \#} gives the measurement,
-the trajectory, the number of sources, the lattice size, the normalisation, a table of the operators
-used (index, quark, $\kappa$, {\ttfamily 2KappaMu}, {\ttfamily 2KappaEpsBar}, $c_{sw}$)
-and the meaning of the labels. It is followed by the lines
-\begin{verbatim}
-  label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
-\end{verbatim}
-where {\ttfamily q1}, {\ttfamily q2} are the operator indices of the two quarks ($0$: the light quark)
-and {\ttfamily sink}, {\ttfamily source} the interpolating operators in the twisted basis,
-{\ttfamily P} $=\bar\chi i\gamma_5\chi$ and {\ttfamily S} $=\bar\chi\chi$.
-At $t=0$ and $t=T/2$ the last column is $0$.
+The format is the one of {\ttfamily heavy\_mesons.N}.
 For every operator $s$ in {\ttfamily OSMesonsStrangeOperators}, in this order, the file contains
 \begin{center}
 \begin{tabular}{lllll}

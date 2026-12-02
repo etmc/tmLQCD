@@ -127,8 +127,14 @@ $\gamma_5=\mathrm{diag}(1,1,-1,-1)$.
   \item Normalisation: the light propagator is returned by {\ttfamily op\_invert} multiplied by $2\kappa_\ell$.
         The heavy propagator is in the raw inverter normalisation.
         Masses are unaffected; the amplitudes carry a constant factor.
-  \item The light correlators $\langle PP\rangle$, $\langle PA\rangle$ and $\langle PV\rangle$ are computed from the same $\psi_u$
-        with the conventions of the standard online measurement.
+  \item The light correlators $\langle PP\rangle$, $\langle A_0P\rangle$ and $\langle V_0P\rangle$ are computed from the same $\psi_u$
+        with the estimators of the standard online measurement, $+\sum\psi_u^\dagger\psi_u$,
+        $-\mathrm{Re}\sum\psi_u^\dagger\gamma_0\psi_u$ and $-\mathrm{Im}\sum\psi_u^\dagger\gamma_5\gamma_0\psi_u$
+        (summed over $\vec x$ and $\beta$), divided by $2\kappa_\ell^2V$.
+  \item Output: {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}), lines {\ttfamily pi} (light) and
+        {\ttfamily KD} with sink ({\ttfamily hi}, {\ttfamily g1}) and source ({\ttfamily hj}, {\ttfamily g2}),
+        written as {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
+        for $(h,\Gamma)=(c,\id)$, $(c,\gamma_5)$, $(s,\id)$, $(s,\gamma_5)$.
 \end{itemize}
 \endgroup
 
