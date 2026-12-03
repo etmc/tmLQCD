@@ -98,8 +98,9 @@ RUN git clone --branch "${QUDA_GIT_BRANCH}" "${QUDA_GIT_REPO}" /quda && \
 # instantiated for 6, 24 and 32 null vectors (the sample HMC input uses
 # MGNumberOfVectors = 24, 32), hipcc as compiler and gfx942 as target.
 RUN cmake -S /quda \
-    -DCMAKE_C_COMPILER=${ROCM_PATH}/bin/hipcc \
-    -DCMAKE_CXX_COMPILER=${ROCM_PATH}/bin/hipcc \
+    -DCMAKE_HIP_COMPILER='${ROCM_PATH}/bin/amdclang++' \
+    -DCMAKE_CXX_COMPILER='${ROCM_PATH}/bin/amdclang++' \
+    -DCMAKE_C_COMPILER='${ROCM_PATH}/bin/amdclang' \
     -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations" \
     -DCMAKE_PREFIX_PATH=${ROCM_PATH} \
     -DMPI_HOME=${MPICH_PATH} \
@@ -141,8 +142,9 @@ COPY . ${CICD_SRC_DIR}
 # hipcc + ROCm's OpenMP runtime, as in the spack recipe
 # (.ci/uenv-recipes/tmlqcd/beverin-mi300/repo/packages/tmlqcd/package.py).
 RUN cmake -S ${CICD_SRC_DIR} \
-          -DCMAKE_C_COMPILER=${ROCM_PATH}/bin/hipcc \
-          -DCMAKE_CXX_COMPILER=${ROCM_PATH}/bin/hipcc \
+          -DCMAKE_HIP_COMPILER='${ROCM_PATH}/bin/amdclang++' \
+          -DCMAKE_CXX_COMPILER='${ROCM_PATH}/bin/amdclang++' \
+          -DCMAKE_C_COMPILER='${ROCM_PATH}/bin/amdclang' \
           -DCMAKE_HIP_ARCHITECTURES=gfx942 \
           -DCMAKE_PREFIX_PATH=${ROCM_PATH} \
           -DCMAKE_INSTALL_PREFIX=/usr/local \
@@ -152,6 +154,9 @@ RUN cmake -S ${CICD_SRC_DIR} \
           -DOpenMP_C_LIB_NAMES=omp \
           -DOpenMP_CXX_LIB_NAMES=omp \
           -DOpenMP_omp_LIBRARY=${ROCM_PATH}/llvm/lib/libomp.so \
+          -DCMAKE_C_FLAGS='-mtune=znver3 -march=znver3 -O3 -mavx2 -mfma -fopenmp' \
+          -DCMAKE_CXX_FLAGS='-mtune=znver3 -march=znver3 -O3 -mavx2 -mfma -fopenmp' \
+          -DTM_USE_HALFSPINOR=ON \
           -DTM_USE_LEMON=ON \
           -DTM_USE_MPI=ON \
           -DTM_USE_QUDA=ON \
