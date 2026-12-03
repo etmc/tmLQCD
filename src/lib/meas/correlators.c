@@ -28,6 +28,7 @@
 #ifdef TM_USE_OMP
 #include <omp.h>
 #endif
+#include "boundary.h"
 #include "correlators.h"
 #include "fatal_error.h"
 #include "gamma.h"
@@ -291,8 +292,8 @@ static void os_mesons_check_input(const int id, const bool print_warnings) {
 // quark operator 0 is not defined or not of type TMWILSON, WILSON or CLOVER, if HeavyMesons = yes
 // and the heavy doublet operator 1 is not defined or not of type DBTMWILSON or DBCLOVER, or for
 // invalid OS quark input (OSMesons = yes, see os_mesons_check_input). With
-// print_warnings, also the warnings of os_mesons_check_input and a warning for operators that are
-// not used.
+// print_warnings, also the warnings of os_mesons_check_input, a warning for operators that are
+// not used and, with HeavyMesons = yes, a warning for twisted boundary conditions (see below).
 void correlators_check_input(const int id, const bool print_warnings) {
   const measurement *const meas = &measurement_list[id];
   char error[500];
@@ -322,6 +323,18 @@ void correlators_check_input(const int id, const bool print_warnings) {
   }
   if (meas->measure_os_mesons) {
     os_mesons_check_input(id, print_warnings);
+  }
+  // heavy_mesons.N leaves out the heavy-heavy correlators that vanish by parity and charge
+  // conjugation (doc/heavy_mesons.tex). This holds for periodic or antiperiodic quark boundary
+  // conditions (integer ThetaT, ThetaX, ThetaY, ThetaZ). Twisted boundary conditions break both
+  // symmetries, so the left-out correlators no longer vanish: warn.
+  if (print_warnings && g_proc_id == 0 && meas->measure_heavy_mesons &&
+      (X0 != rint(X0) || X1 != rint(X1) || X2 != rint(X2) || X3 != rint(X3))) {
+    fprintf(stderr,
+            "Warning! Twisted boundary conditions (ThetaT, ThetaX, ThetaY, ThetaZ = %g, %g, %g, "
+            "%g) break parity and charge conjugation: the heavy-heavy correlators left out of "
+            "heavy_mesons.N no longer vanish (doc/heavy_mesons.tex)!\n",
+            X0, X1, X2, X3);
   }
   if (print_warnings && g_proc_id == 0) {
     bool first = true;
@@ -584,6 +597,45 @@ static void write_eo_spinor_field(char *filename, spinor *even, spinor *odd, con
   destruct_writer(writer);
 }
 
+// sums the per-thread partial sums corr_thr[thread][t][l] of n_corr correlators per local time
+// slice t (heavy- and OS-meson contractions) over the threads (in thread order, deterministic for a
+// given number of threads) and over the ranks of each time slice, and gathers all time slices into
+// corr[t * n_corr + l] on the rank that writes the output; corr_loc and corr_red: work arrays of
+// T * n_corr doubles (not used without MPI)
+static void correlators_reduce(const double *const corr_thr, const int nthreads,
+                             const size_t n_corr, double *const corr_loc,
+                             double *const corr_red, double *const corr) {
+#ifdef TM_USE_MPI
+  double *const sum_thr = corr_loc;
+#else
+  double *const sum_thr = corr;  // without MPI the sum over the threads is the result
+  (void)corr_loc;
+  (void)corr_red;
+#endif
+  // sum over the threads (in thread order)
+  for (size_t l = 0; l < (size_t)T * n_corr; l++) {
+    double sum = 0.0;
+    for (int thr = 0; thr < nthreads; thr++) {
+      sum += corr_thr[(size_t)thr * T * n_corr + l];
+    }
+    sum_thr[l] = sum;
+  }
+#ifdef TM_USE_MPI
+  // sum over the ranks of each local time slice and gather of all time slices on the rank
+  // that writes the output
+  const int count = (int)(T * n_corr);
+  MPI_Reduce(corr_loc, corr_red, count, MPI_DOUBLE, MPI_SUM, 0, g_mpi_time_slices);
+  if (g_mpi_time_rank == 0) {
+    MPI_Gather(corr_red, count, MPI_DOUBLE, corr, count, MPI_DOUBLE, 0, g_mpi_SV_slices);
+  }
+#endif
+}
+
+// scalar product conj(a)^T b of two colour vectors
+static inline double complex colour_prod(const su3_vector *const a, const su3_vector *const b) {
+  return conj(a->c0) * b->c0 + conj(a->c1) * b->c1 + conj(a->c2) * b->c2;
+}
+
 // correlators of the heavy-meson measurement per time slice: 3 light (Cpp, Cpa, Cp4; pi with
 // sink P, A0, V0) at 0..2 and 16 heavy-light (KD) at hm_heavy_index(hi, hj, g1, g2):
 // 16 = (2*2)_{h_1 h_2} * (2*2)_{Gamma_1 Gamma_2}, hi: c,s, Gamma = 1, gamma_5
@@ -594,14 +646,113 @@ static inline size_t hm_heavy_index(const size_t hi, const size_t hj, const size
   return HM_LIGHT + ((hi * 2 + hj) * 2 + g1) * 2 + g2;
 }
 
+// heavy-heavy (hh): connected correlators C_AB of the bilinears O_A = chibar G_A chi of the heavy
+// doublet, with G = Gamma T, Gamma = 1 (S) or i gamma_5 (P) and T = 1, tau_1, tau_2, tau_3.
+// Operator index A = 2 * T + g (g = 0: S, g = 1: P); A is the sink, B the source.
+// Parity and charge conjugation split the 8 operators into the 4 blocks of hm_hh_block, and the
+// correlators between different blocks vanish (doc/heavy_mesons.tex). So only the 20 correlators
+// within the blocks are computed and written: block by block, each block as its full matrix
+// (sink outer, source inner).
+// The contractions accumulate HM_HH_RAW sums per time slice (see heavy_mesons_contractions): the
+// products <psi_a', psi_a> of the heavy propagators psi_a of one beta, a = 2 F + f (source flavor
+// F, sink flavor f), for the 10 pairs a' <= a, separately for the upper (spin 0, 1) and the lower
+// (spin 2, 3) components, summed over the sites and over beta with the weight 1 (w = 0) or
+// gamma_5[beta][beta] (w = 1).
+#define HM_HH_OPS 8
+static const char *const hm_hh_operator[HM_HH_OPS] = {"S_1",  "P_1",  "S_t1", "P_t1",
+                                                      "S_t2", "P_t2", "S_t3", "P_t3"};
+// the blocks {S_1 P_t1 S_t3} {P_1 S_t1 P_t3} {S_t2} {P_t2} in the order of the output
+#define HM_HH_BLOCKS 4
+static const struct {
+  size_t n;      // number of operators
+  size_t op[3];  // operator indices A
+} hm_hh_block[HM_HH_BLOCKS] = {{3, {0, 3, 6}}, {3, {1, 2, 7}}, {1, {4}}, {1, {5}}};
+#define HM_HH (3 * 3 + 3 * 3 + 1 + 1)  // number of entries C_AB: sum of n * n over the blocks
+#define HM_HH_PAIRS 10
+#define HM_HH_RAW (2 * HM_HH_PAIRS * 2 * 2)  // weight w, pair p, upper/lower h, real/imaginary
+static inline size_t hm_hh_raw_index(const size_t w, const size_t p, const size_t h) {
+  return ((w * HM_HH_PAIRS + p) * 2 + h) * 2;
+}
+// index p of the pair a' <= a (a, a' = 0..3)
+static inline size_t hm_hh_pair(const size_t a1, const size_t a) {
+  return a1 * 4 - a1 * (a1 + 1) / 2 + a;
+}
+
+// the connected heavy-heavy correlators out[k] (k = 0..HM_HH-1 in the order of the output, see
+// above) of one time slice from its sums raw. With the tau_3 gamma_5 hermiticity
+// S_h(y|x) = tau_3 gamma_5 S_h(x|y)^+ gamma_5 tau_3 of the doublet (doc/heavy_mesons.tex) the
+// one-end estimator is
+//   C_AB = - 1/V_s sum_{beta, F, F'} (G_B tau_3 gamma_5)_{F beta, F' beta}
+//          sum_x psi_{F' beta}^+ (gamma_5 tau_3 G_A) psi_{F beta}
+// (G_B tau_3 gamma_5 is diagonal in spin: only products with the same beta). Within the blocks
+// C_AB is real for every noise sample (doc/heavy_mesons.tex), the real part is taken. The heavy
+// propagators are the physical ones / (2 kappa_h), so the factor 2 gives C_phys / (2 kappa_h^2).
+static void heavy_mesons_hh(const double *const raw, double *const out, const double vol_fact) {
+  // flavor matrices tau_3 T (sink) and T tau_3 (source) for T = 1, tau_1, tau_2, tau_3
+  const double complex t3_T[4][2][2] = {{{1, 0}, {0, -1}},
+                                        {{0, 1}, {-1, 0}},
+                                        {{0, -I}, {-I, 0}},
+                                        {{1, 0}, {0, 1}}};
+  const double complex T_t3[4][2][2] = {{{1, 0}, {0, -1}},
+                                        {{0, -1}, {1, 0}},
+                                        {{0, I}, {I, 0}},
+                                        {{1, 0}, {0, 1}}};
+  // Y[w][s][a'][a] = sum <psi_a', s psi_a> with s = 0: 1 (upper + lower), s = 1: gamma_5
+  // (upper - lower); a' > a from the hermiticity of 1 and gamma_5
+  double complex Y[2][2][4][4];
+  for (size_t w = 0; w < 2; w++) {
+    for (size_t a1 = 0; a1 < 4; a1++) {
+      for (size_t a = a1; a < 4; a++) {
+        const double *const up = raw + hm_hh_raw_index(w, hm_hh_pair(a1, a), 0);
+        const double *const lo = raw + hm_hh_raw_index(w, hm_hh_pair(a1, a), 1);
+        const double complex u = up[0] + I * up[1], l = lo[0] + I * lo[1];
+        Y[w][0][a1][a] = u + l;
+        Y[w][1][a1][a] = u - l;
+        Y[w][0][a][a1] = conj(u + l);
+        Y[w][1][a][a1] = conj(u - l);
+      }
+    }
+  }
+  size_t k = 0;
+  for (size_t b = 0; b < HM_HH_BLOCKS; b++) {
+    for (size_t i = 0; i < hm_hh_block[b].n; i++) {
+      // sink: gamma_5 Gamma_A = c_A s_A (Gamma = 1: c = 1, s = gamma_5; Gamma = i g5: c = i, s = 1)
+      const size_t A = hm_hh_block[b].op[i];
+      const size_t tA = A / 2, gA = A % 2;
+      const double complex cA = (gA == 0) ? 1.0 : I;
+      const size_t sA = (gA == 0) ? 1 : 0;
+      for (size_t j = 0; j < hm_hh_block[b].n; j++) {
+        // source: (Gamma_B gamma_5)_{beta beta} = n_B * weight (Gamma = 1: n = 1, weight
+        // gamma_5[beta][beta], i.e. w = 1; Gamma = i g5: n = i, weight 1, i.e. w = 0)
+        const size_t B = hm_hh_block[b].op[j];
+        const size_t tB = B / 2, gB = B % 2;
+        const double complex nB = (gB == 0) ? 1.0 : I;
+        const size_t wB = (gB == 0) ? 1 : 0;
+        double complex sum = 0.0;
+        for (size_t F = 0; F < 2; F++) {
+          for (size_t F1 = 0; F1 < 2; F1++) {
+            for (size_t f = 0; f < 2; f++) {
+              for (size_t f1 = 0; f1 < 2; f1++) {
+                sum += T_t3[tB][F][F1] * t3_T[tA][f1][f] * Y[wB][sA][2 * F1 + f1][2 * F + f];
+              }
+            }
+          }
+        }
+        out[k++] = -2.0 * creal(nB * cA * sum) / vol_fact;
+      }
+    }
+  }
+}
+
 // contractions of the heavy-meson measurement for one spin dilution index beta: adds the sums
 // over the local spatial sites of every local time slice t to corr_thr[thread][t][k]
-// (k: see above), i.e. per-thread partial sums. The signs and normalisations are applied after
-// the sums over beta, threads and ranks.
+// (k: see above) and the heavy-heavy sums to hh_thr[thread][t][k] (k: see HM_HH_RAW), i.e.
+// per-thread partial sums. The signs and normalisations are applied after the sums over beta,
+// threads and ranks.
 // prop_eo[db][F][eo][f]: propagators of this beta (heavy doublet in the basis of
 // https://arxiv.org/pdf/1005.2042.pdf), see heavy_correlators_measurement
-static void heavy_mesons_contractions(double *const corr_thr, spinor *prop_eo[2][2][2][2],
-                                      const size_t beta) {
+static void heavy_mesons_contractions(double *const corr_thr, double *const hh_thr,
+                                      spinor *prop_eo[2][2][2][2], const size_t beta) {
   const double g5_diag[4] = {+1.0, +1.0, -1.0, -1.0};  // diagonal of gamma_5 (chiral basis)
 #ifdef TM_USE_OMP
 #pragma omp parallel
@@ -609,12 +760,15 @@ static void heavy_mesons_contractions(double *const corr_thr, spinor *prop_eo[2]
   {
 #ifdef TM_USE_OMP
     double *const acc = corr_thr + (size_t)omp_get_thread_num() * T * HM_N_CORR;
+    double *const acc_hh = hh_thr + (size_t)omp_get_thread_num() * T * HM_HH_RAW;
 #else
     double *const acc = corr_thr;
+    double *const acc_hh = hh_thr;
 #endif
     for (int t = 0; t < T; t++) {
       const int j = g_ipt[t][0][0][0];  // source and sink separated by "t"
       double sum[HM_N_CORR] = {0.0};
+      double complex sum_hh[HM_HH_PAIRS][2] = {{0.0}};  // upper and lower components
       // static schedule: the same partition of the sites for a given number of threads
 #ifdef TM_USE_OMP
 #pragma omp for schedule(static) nowait
@@ -656,9 +810,35 @@ static void heavy_mesons_contractions(double *const corr_thr, spinor *prop_eo[2]
             }
           }
         }
+
+        // heavy-heavy: products of the heavy propagators psi_a, a = 2 F + f, of this beta
+        const spinor *psi[4];
+        for (size_t a = 0; a < 4; a++) {
+          psi[a] = &prop_eo[1][a / 2][eo][a % 2][ix];
+        }
+        for (size_t a1 = 0; a1 < 4; a1++) {
+          for (size_t a = a1; a < 4; a++) {
+            const size_t p = hm_hh_pair(a1, a);
+            sum_hh[p][0] += colour_prod(&psi[a1]->s0, &psi[a]->s0) +
+                            colour_prod(&psi[a1]->s1, &psi[a]->s1);
+            sum_hh[p][1] += colour_prod(&psi[a1]->s2, &psi[a]->s2) +
+                            colour_prod(&psi[a1]->s3, &psi[a]->s3);
+          }
+        }
       }
       for (size_t k = 0; k < HM_N_CORR; k++) {
         acc[t * HM_N_CORR + k] += sum[k];
+      }
+      // the sums over beta with the weights 1 and gamma_5[beta][beta]
+      for (size_t p = 0; p < HM_HH_PAIRS; p++) {
+        for (size_t h = 0; h < 2; h++) {
+          for (size_t w = 0; w < 2; w++) {
+            const double complex v = (w == 0) ? sum_hh[p][h] : g5_diag[beta] * sum_hh[p][h];
+            double *const r = acc_hh + (size_t)t * HM_HH_RAW + hm_hh_raw_index(w, p, h);
+            r[0] += creal(v);
+            r[1] += cimag(v);
+          }
+        }
       }
     }
   }  // omp parallel
@@ -749,11 +929,17 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   // sum over the sources of corr relative to the source time slice, on the rank that writes the
   // output
   double *c_sum = calloc((size_t)g_nproc_t * T * HM_N_CORR, sizeof(double));
+  // heavy-heavy: the same for the sums hh (see HM_HH_RAW) and the correlators C_AB (hh_c, c_sum_hh)
+  double *hh_thr = calloc((size_t)nthreads * T * HM_HH_RAW, sizeof(double));
+  double *hh = calloc((size_t)g_nproc_t * T * HM_HH_RAW, sizeof(double));
+  double *hh_c = calloc((size_t)g_nproc_t * T * HM_HH, sizeof(double));
+  double *c_sum_hh = calloc((size_t)g_nproc_t * T * HM_HH, sizeof(double));
+  // work arrays of correlators_reduce (the larger of the two)
 #ifdef TM_USE_MPI
-  double *corr_loc = calloc(T * HM_N_CORR, sizeof(double));  // sum over the threads
-  double *corr_red = calloc(T * HM_N_CORR, sizeof(double));  // ... and over the ranks of t
+  double *corr_loc = calloc(T * HM_HH_RAW, sizeof(double));  // sum over the threads
+  double *corr_red = calloc(T * HM_HH_RAW, sizeof(double));  // ... and over the ranks of t
 #else
-  double *corr_loc = corr;  // without MPI the sum over the threads is the result
+  double *corr_loc = NULL, *corr_red = NULL;  // not needed without MPI
 #endif
 
   // there are three modes of operation
@@ -797,6 +983,9 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
       // the sums over beta start from zero for every sample / time slice
       for (size_t k = 0; k < (size_t)nthreads * T * HM_N_CORR; k++) {
         corr_thr[k] = 0.0;
+      }
+      for (size_t k = 0; k < (size_t)nthreads * T * HM_HH_RAW; k++) {
+        hh_thr[k] = 0.0;
       }
 
       /* Sources, inversions and contractions, one spin dilution index beta at a time: the
@@ -948,28 +1137,14 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
                 correlators of eq. (20)
         */
         tm_stopwatch_push(&g_timers, "contractions", "");
-        heavy_mesons_contractions(corr_thr, prop_eo, beta);
+        heavy_mesons_contractions(corr_thr, hh_thr, prop_eo, beta);
         tm_stopwatch_pop(&g_timers, 0, 1, "");
       }  // beta
 
       tm_stopwatch_push(&g_timers, "contractions", "");
-      // sum over the threads (in thread order)
-      for (size_t k = 0; k < (size_t)T * HM_N_CORR; k++) {
-        double sum = 0.0;
-        for (int thr = 0; thr < nthreads; thr++) {
-          sum += corr_thr[(size_t)thr * T * HM_N_CORR + k];
-        }
-        corr_loc[k] = sum;
-      }
-#ifdef TM_USE_MPI
-      // sum over the ranks of each local time slice and gather of all time slices on the rank
-      // that writes the output: one reduction and one gather of all T * HM_N_CORR values
-      MPI_Reduce(corr_loc, corr_red, T * HM_N_CORR, MPI_DOUBLE, MPI_SUM, 0, g_mpi_time_slices);
-      if (g_mpi_time_rank == 0) {
-        MPI_Gather(corr_red, T * HM_N_CORR, MPI_DOUBLE, corr, T * HM_N_CORR, MPI_DOUBLE, 0,
-                   g_mpi_SV_slices);
-      }
-#endif
+      // sums over the threads and ranks, gathered on the rank that writes the output
+      correlators_reduce(corr_thr, nthreads, HM_N_CORR, corr_loc, corr_red, corr);
+      correlators_reduce(hh_thr, nthreads, HM_HH_RAW, corr_loc, corr_red, hh);
       tm_stopwatch_pop(&g_timers, 0, 1, "");
 
       /* normalise and add everything to the sum over the sources */
@@ -1010,6 +1185,12 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
 
         // relative to the source time slice t0
         add_to_sum_over_sources(c_sum, corr, HM_N_CORR, t0, T_glob, (sample == 0 && ts == 0));
+
+        // heavy-heavy
+        for (t = 0; t < T_glob; t++) {
+          heavy_mesons_hh(hh + (size_t)t * HM_HH_RAW, hh_c + (size_t)t * HM_HH, vol_fact);
+        }
+        add_to_sum_over_sources(c_sum_hh, hh_c, HM_HH, t0, T_glob, (sample == 0 && ts == 0));
       }
 
       tm_stopwatch_pop(&g_timers, 0, 1, "");
@@ -1027,6 +1208,11 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
         "and phases), from the spin-diluted source of this measurement",
         "KD = dbar h, h = c, s: S_h = sigma_h dbar h, P_h = sigma_h dbar i g5 h, sigma_c = -1, "
         "sigma_s = +1, heavy doublet in the basis of doc/heavy_mesons.tex",
+        "hh = connected chibar G chi of the heavy doublet chi = (c, s): S_T = chibar T chi, P_T = "
+        "chibar i g5 T chi, T = 1, tau_1, tau_2, tau_3 (tokens 1, t1, t2, t3)",
+        "hh blocks of the exact symmetries P x tau_3 and C (doc/heavy_mesons.tex), in file order: "
+        "{S_1 P_t1 S_t3} {P_1 S_t1 P_t3} {S_t2} {P_t2}, each the full matrix (sink outer); the "
+        "entries between the blocks vanish and are not written",
         NULL};
     snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "heavy_mesons.%06d", traj);
     ofs = fopen(filename, "w");
@@ -1058,6 +1244,20 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
         }
       }
     }
+
+    // heavy-heavy: the blocks one after another, each the full matrix with sink A (outer) and
+    // source B, in the order of heavy_mesons_hh
+    size_t k = 0;
+    for (size_t b = 0; b < HM_HH_BLOCKS; b++) {
+      for (size_t i = 0; i < hm_hh_block[b].n; i++) {
+        for (size_t j = 0; j < hm_hh_block[b].n; j++) {
+          write_labelled_correlator(ofs, "hh", i2, i2, hm_hh_operator[hm_hh_block[b].op[i]],
+                                    hm_hh_operator[hm_hh_block[b].op[j]], c_sum_hh + k, HM_HH,
+                                    n_sources, T_glob);
+          k++;
+        }
+      }
+    }
     fclose(ofs);
   }
 
@@ -1078,6 +1278,10 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
   free(corr_thr);
   free(corr);
   free(c_sum);
+  free(hh_thr);
+  free(hh);
+  free(hh_c);
+  free(c_sum_hh);
 #ifdef TM_USE_MPI
   free(corr_loc);
   free(corr_red);
@@ -1136,38 +1340,6 @@ static void os_mesons_contractions(double *const corr_thr, const size_t n_corr,
   }  // omp parallel
 }
 
-// sums the per-thread partial sums corr_thr of n_corr correlators per local time slice (see
-// os_mesons_contractions) over the threads (in thread order) and over the ranks of each time
-// slice, and gathers all time slices into corr[t * n_corr + l] on the rank that writes the output;
-// corr_loc and corr_red: work arrays of T * n_corr doubles (not used without MPI)
-static void os_mesons_reduce(const double *const corr_thr, const int nthreads,
-                             const size_t n_corr, double *const corr_loc,
-                             double *const corr_red, double *const corr) {
-#ifdef TM_USE_MPI
-  double *const sum_thr = corr_loc;
-#else
-  double *const sum_thr = corr;  // without MPI the sum over the threads is the result
-  (void)corr_loc;
-  (void)corr_red;
-#endif
-  // sum over the threads (in thread order)
-  for (size_t l = 0; l < (size_t)T * n_corr; l++) {
-    double sum = 0.0;
-    for (int thr = 0; thr < nthreads; thr++) {
-      sum += corr_thr[(size_t)thr * T * n_corr + l];
-    }
-    sum_thr[l] = sum;
-  }
-#ifdef TM_USE_MPI
-  // sum over the ranks of each local time slice and gather of all time slices on the rank
-  // that writes the output
-  const int count = (int)(T * n_corr);
-  MPI_Reduce(corr_loc, corr_red, count, MPI_DOUBLE, MPI_SUM, 0, g_mpi_time_slices);
-  if (g_mpi_time_rank == 0) {
-    MPI_Gather(corr_red, count, MPI_DOUBLE, corr, count, MPI_DOUBLE, 0, g_mpi_SV_slices);
-  }
-#endif
-}
 
 /******************************************************
  *
@@ -1246,7 +1418,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
 #endif
   double *corr_thr = calloc((size_t)nthreads * T * OS_N_CORR, sizeof(double));
   double *corr = calloc((size_t)g_nproc_t * T * OS_N_CORR, sizeof(double));
-  // work arrays of os_mesons_reduce
+  // work arrays of correlators_reduce
 #ifdef TM_USE_MPI
   double *corr_loc = calloc(T * OS_N_CORR, sizeof(double));  // sum over the threads
   double *corr_red = calloc(T * OS_N_CORR, sizeof(double));  // ... and over the ranks of t
@@ -1334,7 +1506,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
       corr_thr[l] = 0.0;
     }
     os_mesons_contractions(corr_thr, OS_N_CORR, psi_u, psi, phi_s);
-    os_mesons_reduce(corr_thr, nthreads, OS_N_CORR, corr_loc, corr_red, corr);
+    correlators_reduce(corr_thr, nthreads, OS_N_CORR, corr_loc, corr_red, corr);
     tm_stopwatch_pop(&g_timers, 0, 1, "");
 
     /* normalise and add everything to the sums over the sources */
@@ -1363,7 +1535,7 @@ static void os_mesons_measurement(const int id, const char *const suffix, const 
         corr_thr[l] = 0.0;
       }
       os_mesons_contractions(corr_thr, OS_N_DS, psi_s_kept[k_s], psi, phi_s);
-      os_mesons_reduce(corr_thr, nthreads, OS_N_DS, corr_loc, corr_red, corr);
+      correlators_reduce(corr_thr, nthreads, OS_N_DS, corr_loc, corr_red, corr);
       tm_stopwatch_pop(&g_timers, 0, 1, "");
       if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
         const double kappa_k_s = operator_list[os_quark_operator(meas, k_s)].kappa;

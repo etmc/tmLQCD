@@ -71,6 +71,8 @@ At $t=0$ and $t=T/2$ the last column is $0$. The file contains
   {\ttfamily pi} & $0$ & $0$ & {\ttfamily P}, {\ttfamily A0}, {\ttfamily V0} & {\ttfamily P} & light pseudoscalar \\
   {\ttfamily KD} & $1$ & $0$ & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
                  & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s} & $4\times4$ $K$/$D$ matrix \\
+  {\ttfamily hh} & $1$ & $1$ & \multicolumn{2}{l}{{\ttfamily S\_T}, {\ttfamily P\_T} within the blocks}
+                 & heavy-heavy, connected \\
   \hline
 \end{tabular}
 \end{center}
@@ -83,6 +85,13 @@ The {\ttfamily KD} lines are the matrix $C^{h_ih_j}_{\Gamma_1\Gamma_2}$ of secti
 row by row (sink) and column by column (source),
 with {\ttfamily S\_h} $=\sigma_h\bar\chi_d\chi_h$, {\ttfamily P\_h} $=\sigma_h\bar\chi_d i\gamma_5\chi_h$,
 $\sigma_c=-1$, $\sigma_s=+1$. The header also states the normalisation.
+The {\ttfamily hh} lines are the correlators $C_{AB}$ of
+{\ttfamily S\_T} $=\bar\chi_hT\chi_h$ and {\ttfamily P\_T} $=\bar\chi_hi\gamma_5T\chi_h$, $T=1,\tau_1,\tau_2,\tau_3$
+(tokens {\ttfamily 1}, {\ttfamily t1}, {\ttfamily t2}, {\ttfamily t3}), within the four blocks
+$\{${\ttfamily S\_1}, {\ttfamily P\_t1}, {\ttfamily S\_t3}$\}$, $\{${\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t3}$\}$,
+$\{${\ttfamily S\_t2}$\}$, $\{${\ttfamily P\_t2}$\}$ of the exact symmetries (section~\ref{sec:heavymesons}).
+They are written block by block in this order, each block as its full matrix, sink outer and source inner.
+The entries between the blocks vanish in the ensemble average and are not written.
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}
 LIME files written if {\ttfamily HeavyMesonsWriteSources} or {\ttfamily HeavyMesonsWritePropagators}

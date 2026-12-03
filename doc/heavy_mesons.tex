@@ -1,4 +1,4 @@
-\subsubsection{Heavy-light meson correlators}
+\subsubsection{Heavy-light and heavy-heavy meson correlators}
 \label{sec:heavymesons}
 
 \providecommand{\id}{1\!\!1}
@@ -9,7 +9,8 @@
 If {\ttfamily HeavyMesons = yes} is set in the {\ttfamily CORRELATORS} measurement,
 the function {\ttfamily heavy\_correlators\_measurement} in
 {\ttfamily src/lib/meas/correlators.c} computes the $4\times4$ matrix of $K$ and $D$
-meson correlators of Ref.~\cite{baron2011computing} in the twisted basis.
+meson correlators of Ref.~\cite{baron2011computing} and the connected heavy-heavy correlators
+of the heavy doublet, both in the twisted basis.
 The input keywords are listed in section~\ref{sec:onlinemeasinput} and the output
 files in section~\ref{sec:output}.
 
@@ -139,6 +140,93 @@ $\gamma_5=\mathrm{diag}(1,1,-1,-1)$.
         written as {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
         for $(h,\Gamma)=(c,\id)$, $(c,\gamma_5)$, $(s,\id)$, $(s,\gamma_5)$.
 \end{itemize}
+
+\paragraph{Heavy-heavy correlators.}
+From the same heavy propagators (no further inversions) the code computes the connected correlators of
+\begin{equation}
+  O_A=\bar\chi_h\,G_A\,\chi_h ,\quad G_A=\Gamma_AT_A ,\quad
+  \Gamma\in\{\id,\,i\gamma_5\}\ (\mathtt{S},\,\mathtt{P}),\quad
+  T\in\{\id,\tau_1,\tau_2,\tau_3\}\ (\mathtt{1},\,\mathtt{t1},\,\mathtt{t2},\,\mathtt{t3}),
+\end{equation}
+e.g.\ {\ttfamily P\_t3} $=\bar\chi_h i\gamma_5\tau_3\chi_h$. All $O_A$ are hermitian and
+\begin{equation}
+  C_{AB}(t)=\frac1V\sum_{\vec x}\vev{O_A(\vec x,t_0+t)\,O_B(\vec 0,t_0)}_\mathrm{conn}
+  =-\frac1V\sum_{\vec x}\vev{\Tr\left[G_A\,S_h(x|0)\,G_B\,S_h(0|x)\right]} ,
+\end{equation}
+with the trace over flavour, spin and colour. With the $\tau_3\gamma_5$-hermiticity
+$S_h(0|x)=\tau_3\gamma_5\,S_h(x|0)^\dagger\gamma_5\tau_3$ and the spin and flavour diluted sources,
+the estimator is
+\begin{equation}
+  C_{AB}(t)\;\to\;-\frac1V\sum_{\vec x}\sum_{\beta,F,F'}(G_B\tau_3\gamma_5)_{F\beta,F'\beta}\;
+  \psi_{h,F'\beta}^\dagger(x)\,\gamma_5\tau_3G_A\,\psi_{h,F\beta}(x) ,
+  \label{eq:hm:hh}
+\end{equation}
+where $\psi_{h,F\beta}$ is a vector in the sink indices $f\alpha c$.
+Since $(\gamma_5\tau_3G_A)^\dagger=c_A\,\gamma_5\tau_3G_A$ and $(G_B\tau_3\gamma_5)^\dagger=c_B\,G_B\tau_3\gamma_5$
+with signs $c_A,c_B=\pm1$, eq.~(\ref{eq:hm:hh}) obeys $C_{AB}^*=c_Ac_B\,C_{AB}$ for every noise sample:
+$C_{AB}$ is real for $c_Ac_B=+1$ and purely imaginary for $c_Ac_B=-1$.
+
+\emph{Symmetry blocks.} The lattice action is invariant under
+$\mathcal P\times\tau_3$: $\chi(x)\to\gamma_0\tau_3\chi(\tilde x)$, $\bar\chi(x)\to\bar\chi(\tilde x)\gamma_0\tau_3$,
+$\tilde x=(x_0,-\vec x)$, $U\to U^{\mathcal P}$
+(the Wilson and clover terms are parity invariant and flavour blind;
+$\gamma_0\gamma_5\gamma_0=-\gamma_5$ and $\tau_3\tau_1\tau_3=-\tau_1$ leave $i\mu_\sigma\gamma_5\tau_1$ invariant),
+and under $\mathcal C$: $\chi\to C\bar\chi^T$, $\bar\chi\to-\chi^TC^{-1}$, $U\to U^*$,
+with the transposition also in flavour ($\tau_1^T=\tau_1$, $\tau_3^T=\tau_3$).
+The light doublet is invariant under $\mathcal P\times\tau_1$ and $\mathcal C$, the gauge action under $\mathcal P$ and $\mathcal C$.
+The gauge measure is therefore invariant under $U\to U^{\mathcal P}$ and $U\to U^*$, at any lattice spacing and
+for any masses and $c_{sw}$, provided the quark boundary conditions are periodic or antiperiodic
+(integer {\ttfamily ThetaT}, {\ttfamily ThetaX}, {\ttfamily ThetaY}, {\ttfamily ThetaZ}).
+Twisted boundary conditions break $\mathcal P$ and $\mathcal C$, since both reverse the twist angle;
+the correlators left out below then no longer vanish, and the program prints a warning.
+Each symmetry maps every operator into itself up to a sign, $O_A\to s_AO_A$.
+Since the ensemble average is invariant, this gives the exact selection rule
+$\vev{O_AO_B}=s_As_B\vev{O_AO_B}$: a correlator with $s_As_B=-1$ vanishes. The signs are
+\begin{center}
+\begin{tabular}{lcccccccc}
+  \hline
+  $A$ & {\ttfamily S\_1} & {\ttfamily P\_1} & {\ttfamily S\_t1} & {\ttfamily P\_t1}
+      & {\ttfamily S\_t2} & {\ttfamily P\_t2} & {\ttfamily S\_t3} & {\ttfamily P\_t3} \\
+  \hline
+  $s_A$ under $\mathcal P\times\tau_3$ & $+$ & $-$ & $-$ & $+$ & $-$ & $+$ & $+$ & $-$ \\
+  $s_A$ under $\mathcal C$             & $+$ & $+$ & $+$ & $+$ & $-$ & $-$ & $+$ & $+$ \\
+  \hline
+\end{tabular}
+\end{center}
+$\vev{C_{AB}}$ can be non-zero only if $O_A$ and $O_B$ have the same sign in both rows.
+In the ensemble average, $C_{AB}$ is therefore block diagonal, with the blocks
+$\{${\ttfamily S\_1}, {\ttfamily P\_t1}, {\ttfamily S\_t3}$\}$ $(+,+)$,
+$\{${\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t3}$\}$ $(-,+)$,
+$\{${\ttfamily S\_t2}$\}$ $(-,-)$ and $\{${\ttfamily P\_t2}$\}$ $(+,-)$.
+Twisted mass breaks parity and heavy flavour at $O(a)$, so a block mixes continuum quantum numbers.
+At maximal twist ($\psi_h=e^{i\pi\gamma_5\tau_1/4}\chi_h$), the blocks contain, up to signs,
+the $D_s$ $\bar ci\gamma_5s+\bar si\gamma_5c$ and the scalars $\bar cc\pm\bar ss$;
+the connected $\bar ci\gamma_5c\pm\bar si\gamma_5s$ and the scalar $\bar cs+\bar sc$;
+the scalar $i(\bar sc-\bar cs)$; and the $\mathcal C$-odd $D_s$ $i(\bar si\gamma_5c-\bar ci\gamma_5s)$.
+Between the blocks there is no mixing at any order in $a$.
+Since all $O_A$ are hermitian ($\gamma_0\Gamma_A^\dagger\gamma_0=\Gamma_A$), $c_A$ equals the
+$\mathcal P\times\tau_3$ sign $s_A$. So within a block $C_{AB}$ is real for every noise sample, and entries
+with different $\mathcal P\times\tau_3$ signs are purely imaginary.
+Time reversal $\chi(x)\to\gamma_0\gamma_5\tau_3\chi(-x_0,\vec x)$ gives the same signs
+as $\mathcal P\times\tau_3$, so $C_{AB}=C_{BA}$ in the ensemble average.
+Each block is thus a real matrix, symmetric on average, e.g.\ for a GEVP.
+Only the $9+9+1+1=20$ entries within the blocks are computed and written.
+
+\emph{Output order.} The lines {\ttfamily hh 1 1} (heavy operator $1$) are written block by block,
+in the order of the blocks above, i.e.\ ordered by their first operator in the list
+{\ttfamily S\_1}, {\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t1}, {\ttfamily S\_t2}, {\ttfamily P\_t2},
+{\ttfamily S\_t3}, {\ttfamily P\_t3}.
+Each block is written as its full $n\times n$ matrix, since $C_{AB}\neq C_{BA}$ on a single configuration.
+The operators keep the order of this list; the sink index runs outer and the source index inner.
+A block is thus a contiguous run of $n^2(T/2+1)$ lines; the header lists the blocks.
+
+\emph{Implementation.} Per site, the code sums the colour and spin products of the four flavour components
+$a=(F,f)$ of $\psi_{h,F\beta}$ (10 pairs $a'\le a$), separately for the upper and the lower spin components,
+with the weights $1$ and $(\gamma_5)_{\beta\beta}$.
+After the sums over $\vec x$, $\beta$, threads and ranks, {\ttfamily heavy\_mesons\_hh} applies the flavour
+matrices $\tau_3T_A$ and $T_B\tau_3$ and the factors of $\Gamma_A$ and $\Gamma_B$.
+As for {\ttfamily KD}, the raw heavy propagators are $1/(2\kappa_h)$ times the physical ones, so the factor
+$2/V$ gives $C_\mathrm{phys}/(2\kappa_h^2)$.
 \endgroup
 
 %%% Local Variables:

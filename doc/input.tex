@@ -789,10 +789,11 @@ where {\ttfamily TYPE} can be currently one of the following:
   each relative to its source time slice $t_0$, and written once per trajectory
   (section~\ref{sec:output}).
 
-  Heavy-light meson correlators (section~\ref{sec:heavymesons}) are controlled by
+  Heavy-light and heavy-heavy meson correlators (section~\ref{sec:heavymesons}) are controlled by
   \begin{itemize}
   \item {\ttfamily HeavyMesons} \\
-    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the $K$ and $D$ correlators
+    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the $K$ and $D$ correlators and the
+    connected heavy-heavy correlators
     are computed in addition and written to {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}). This needs two operators in the input file: the first one of type
     {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER} (light doublet),
     the second one of type {\ttfamily DBTMWILSON} or {\ttfamily DBCLOVER} (heavy doublet).
