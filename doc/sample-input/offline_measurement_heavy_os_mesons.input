@@ -1,5 +1,5 @@
 # example input file for offline measurements using "offline_measurement"
-# with the heavy-light (HeavyMesons) and Osterwalder-Seiler (OSMesons) meson correlators
+# with the heavy (HeavyMesons) and Osterwalder-Seiler (OSMesons) meson correlators
 # requires 2 8^4 gauge configuration conf.0000 and conf.0002
 
 L=8
@@ -21,12 +21,14 @@ UseEvenOdd = yes
 # the correlators measurement uses the first operator (operator 0) for the light quark;
 # HeavyMesons uses the second operator (operator 1) as heavy doublet;
 # OSMesons uses the operators listed in OSMesonsStrangeOperators as OS strange quarks
+# and those listed in OSMesonsCharmOperators as OS charm quarks
 # (2kappaMu with the same sign as the light quark)
 BeginMeasurement CORRELATORS
   Frequency = 1 
   HeavyMesons = yes
   OSMesons = yes
   OSMesonsStrangeOperators = 2, 3
+  OSMesonsCharmOperators = 4
 EndMeasurement
 
 BeginMeasurement POLYAKOVLOOP
@@ -44,6 +46,7 @@ EndMeasurement
 
 # note: setting the solver to CGMMS will result in the CGMMS inversion taking place
 # because the solver is not properly decoupled form the rest of the code
+# operator 0: light quark
 BeginOperator TMWILSON
   2kappaMu = 0.05
   kappa = 0.177
@@ -54,6 +57,7 @@ BeginOperator TMWILSON
   AddDownPropagator = no
 EndOperator
 
+# operator 1: heavy doublet (charm and strange quark)
 BeginOperator DBTMWILSON
   2kappamubar = 0.2
   2kappaepsbar = 0.1
@@ -64,6 +68,7 @@ BeginOperator DBTMWILSON
   MaxSolverIterations = 1000
 EndOperator
 
+# operator 2: OS strange quark
 BeginOperator TMWILSON
   2kappaMu = 0.07
   kappa = 0.177
@@ -74,8 +79,20 @@ BeginOperator TMWILSON
   AddDownPropagator = no
 EndOperator
 
+# operator 3: OS strange quark, 2kappaMu = 2kappamubar - 2kappaepsbar (tree-level matching)
 BeginOperator TMWILSON
   2kappaMu = 0.1
+  kappa = 0.177
+  UseEvenOdd = yes
+  Solver = CG
+  SolverPrecision = 1e-14
+  MaxSolverIterations = 1000
+  AddDownPropagator = no
+EndOperator
+
+# operator 4: OS charm quark, 2kappaMu = 2kappamubar + 2kappaepsbar (tree-level matching)
+BeginOperator TMWILSON
+  2kappaMu = 0.3
   kappa = 0.177
   UseEvenOdd = yes
   Solver = CG

@@ -20,11 +20,13 @@ UseEvenOdd = yes
 
 # the correlators measurement uses the first operator (operator 0) for the light quark;
 # OSMesons uses the operators listed in OSMesonsStrangeOperators as OS strange quarks
+# and those listed in OSMesonsCharmOperators as OS charm quarks
 # (2kappaMu with the same sign as the light quark)
 BeginMeasurement CORRELATORS
   Frequency = 1 
   OSMesons = yes
   OSMesonsStrangeOperators = 1, 2
+  OSMesonsCharmOperators = 3
 EndMeasurement
 
 BeginMeasurement POLYAKOVLOOP
@@ -42,6 +44,7 @@ EndMeasurement
 
 # note: setting the solver to CGMMS will result in the CGMMS inversion taking place
 # because the solver is not properly decoupled form the rest of the code
+# operator 0: light quark
 BeginOperator TMWILSON
   2kappaMu = 0.05
   kappa = 0.177
@@ -52,6 +55,7 @@ BeginOperator TMWILSON
   AddDownPropagator = no
 EndOperator
 
+# operator 1: OS strange quark
 BeginOperator TMWILSON
   2kappaMu = 0.07
   kappa = 0.177
@@ -62,8 +66,20 @@ BeginOperator TMWILSON
   AddDownPropagator = no
 EndOperator
 
+# operator 2: OS strange quark
 BeginOperator TMWILSON
   2kappaMu = 0.1
+  kappa = 0.177
+  UseEvenOdd = yes
+  Solver = CG
+  SolverPrecision = 1e-14
+  MaxSolverIterations = 1000
+  AddDownPropagator = no
+EndOperator
+
+# operator 3: OS charm quark
+BeginOperator TMWILSON
+  2kappaMu = 0.3
   kappa = 0.177
   UseEvenOdd = yes
   Solver = CG
