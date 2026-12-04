@@ -785,9 +785,9 @@ where {\ttfamily TYPE} can be currently one of the following:
   input file, of type {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER};
   otherwise the program stops. (see input keywords for {\ttfamily invert} above)
 
-  All correlators (light, heavy-light and OS mesons) are averaged over the sources of a measurement,
+  All correlators (light, heavy and OS mesons) are averaged over the sources of a measurement,
   each relative to its source time slice $t_0$, and written once per trajectory
-  (section~\ref{sec:output}).
+  (section~\ref{sec:output} lists which file and line holds which correlator).
 
   Heavy-light and heavy-heavy meson correlators (section~\ref{sec:heavymesons}) are controlled by
   \begin{itemize}
@@ -797,8 +797,11 @@ where {\ttfamily TYPE} can be currently one of the following:
     are computed in addition and written to {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}). This needs two operators in the input file: the first one of type
     {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER} (light doublet),
     the second one of type {\ttfamily DBTMWILSON} or {\ttfamily DBCLOVER} (heavy doublet).
-    The heavy-light correlators use the same source time slices as the light correlators,
-    but independent noise; the light correlators do not depend on {\ttfamily HeavyMesons}.
+    With {\ttfamily UseExternalInverter = quda} for the heavy doublet, QUDA uses BiCGstab for
+    {\ttfamily Solver = bicgstab}, stops with a fatal error for a multigrid solver ({\ttfamily DDalphaAMG}),
+    and uses CG otherwise.
+    The heavy-meson correlators use the same source time slices as the light correlators,
+    but independent noise; the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
   \item {\ttfamily HeavyMesonsWriteSources} \\
     {\ttfamily yes} or {\ttfamily no} (default). Write the stochastic sources to disk.
   \item {\ttfamily HeavyMesonsWritePropagators} \\
@@ -836,9 +839,11 @@ where {\ttfamily TYPE} can be currently one of the following:
   \end{itemize}
   The use of these keywords is shown by the sample inputs in {\ttfamily doc/sample-input}:
   \begin{itemize}
-  \item {\ttfamily offline\_measurement\_os\_mesons.input}: light and OS mesons.
+  \item {\ttfamily offline\_measurement\_os\_mesons.input}: light and OS mesons
+    (OS strange quarks: operators $1$ and $2$, OS charm quark: operator $3$).
   \item {\ttfamily offline\_measurement\_heavy\_os\_mesons.input}: light, heavy and OS mesons
-    (the heavy doublet is operator $1$, so the OS strange quarks are operators $2$ and $3$).
+    (the heavy doublet is operator $1$, so the OS strange quarks are operators $2$ and $3$ and the
+    OS charm quark is operator $4$).
   \end{itemize}
 \item {\ttfamily PIONNORM}:
   \begin{itemize}

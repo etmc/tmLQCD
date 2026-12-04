@@ -847,16 +847,13 @@ static void heavy_mesons_contractions(double *const corr_thr, double *const hh_t
 
 /******************************************************
  *
- * This routine computes the correlator matrix <G1,G2> (<source sink>),
- * where G1 and G2 are 2 gamma matrices from the set {1, gamma5} --> {S,P} (scalar and pseudoscalar
- *current), <S,S>, <S,P>, <P,P> for all the choices of h1 and h2 (see eq. 18 and 20 of
- *https://arxiv.org/pdf/1005.2042.pdf):
- *
- * C = Tr[S_l * Gamma_1 * S_h * Gamma_2]
- * where S_l, S_h are the propagators of the light and heavy quark of the meson (e.g. K --> u, )
+ * This routine computes the 4x4 matrix of K/D correlators <O^(h1,G1)(x) O^(h2,G2)(y)^+> (KD
+ * lines), with O^(h,G) = sigma_h eps_G chibar_d G chi_h, G1 (sink), G2 (source) = 1, gamma5
+ * (S, P) and h1 (sink), h2 (source) = c, s (eq. 18 and 20 of https://arxiv.org/pdf/1005.2042.pdf),
+ * the light correlators (pi lines) and the connected heavy-heavy correlators (hh lines); see
+ * doc/heavy_mesons.tex.
  *
  * i1, i2 = operator indices from the list of the operators in the input file.
- *
  *
  ******************************************************/
 void heavy_correlators_measurement(const int traj, const int id, const int ieo, const int i1,

@@ -34,8 +34,7 @@ of equal modulus and opposite sign,
   D_{s'} = D_W + m_0 - i\mu_s\gamma_5 .
   \label{eq:os:Ds}
 \end{equation}
-The strange quarks should have the $\kappa$ and $c_{sw}$ of the light quark; otherwise a warning is printed.
-The program stops if $\mu_\ell=0$ or if $\mu_s$ and $\mu_\ell$ have opposite signs (see below).
+The strange quarks should have the $\kappa$ and $c_{sw}$ of the light quark.
 The operators in {\ttfamily OSMesonsCharmOperators} define the OS charm quarks $c$ and $c'$ ($\pm\mu_c$)
 in the same way. They are computed exactly like the strange quarks, so everything below holds for them
 with $s\to c$; only the labels ({\ttfamily D}, {\ttfamily D0}, {\ttfamily eta\_c}, {\ttfamily ccbarp})
@@ -106,23 +105,23 @@ The factors $r$ drop out, since $r^2=1$.
 The one-end trick uses the source $\xi$ of the light correlators on the time slice $t_0$
 (chosen at random or looping over all slices): a $\mathbb Z_2\times\mathbb Z_2$ noise $(\pm1\pm i)/\sqrt2$
 in every spin and colour component, without dilution, see eq.~(\ref{eq:source}).
-The light propagator $\psi_u = S_u\,\xi$ of the light correlators is reused.
+The light propagator $\Psi_u = S_u\,\xi$ of the light correlators is reused.
 Each strange operator needs two inversions,
 \begin{equation}
-  \psi_s = S_s\,\xi , \qquad \phi_s = S_{s'}\,\gamma_5\xi .
+  \Psi_s = S_s\,\xi , \qquad \Phi_s = S_{s'}\,\gamma_5\xi .
 \end{equation}
 Using $E[\xi\,\xi^\dagger]=\id$ on the time slice $t_0$, eq.~(\ref{eq:os:wick}) becomes
 \begin{equation}
   \begin{aligned}
-    C_{K} &\to \frac1{V_s}\sum_{\vec x}\psi_u^\dagger\psi_s , &
-    C_{K^0} &\to -\frac1{V_s}\sum_{\vec x}\psi_u^\dagger\gamma_5\phi_s , \\
-    C_{s\bar s'} &\to \frac1{V_s}\sum_{\vec x}\psi_s^\dagger\psi_s , &
-    C_{\eta_s} &\to -\frac1{V_s}\sum_{\vec x}\phi_s^\dagger\gamma_5\psi_s ,
+    C_{K} &\to \frac1{V_s}\sum_{\vec x}\Psi_u^\dagger\Psi_s , &
+    C_{K^0} &\to -\frac1{V_s}\sum_{\vec x}\Psi_u^\dagger\gamma_5\Phi_s , \\
+    C_{s\bar s'} &\to \frac1{V_s}\sum_{\vec x}\Psi_s^\dagger\Psi_s , &
+    C_{\eta_s} &\to -\frac1{V_s}\sum_{\vec x}\Phi_s^\dagger\gamma_5\Psi_s ,
   \end{aligned}
 \end{equation}
 with all fields at $x=(\vec x,t_0+t)$.
 $C_{s\bar s'}$ is real. For $C_K$, $C_{K^0}$ and $C_{\eta_s}$ the code keeps the real part
-(for $\eta_s$ it uses $\re(\phi_s^\dagger\gamma_5\psi_s)=\re(\psi_s^\dagger\gamma_5\phi_s)$):
+(for $\eta_s$ it uses $\re(\Phi_s^\dagger\gamma_5\Psi_s)=\re(\Psi_s^\dagger\gamma_5\Phi_s)$):
 the imaginary parts are lattice artefacts. Section~3 of Ref.~\cite{Ottnad:2015hva} shows this for $\eta_s$;
 the analogous argument holds for $K$ and $K^0$.
 
@@ -134,19 +133,16 @@ If strange and charm operators are given, the code also computes for every pair 
 \end{equation}
 i.e.\ $K$ and $K^0$ with $s'$ in the role of $d$ and $c$ in the role of $s$
 ($s$ is the $\gamma_5$-partner of $s'$ as $u$ is the one of $d$).
-The estimators follow from those of $K$ and $K^0$ with $\psi_u\to\psi_s$ and $\psi_s,\phi_s\to\psi_c,\phi_c$,
+The estimators follow from those of $K$ and $K^0$ with $\Psi_u\to\Psi_s$ and $\Psi_s,\Phi_s\to\Psi_c,\Phi_c$,
 \begin{equation}
-  C_{D_s} \to \frac1{V_s}\sum_{\vec x}\psi_s^\dagger\psi_c , \qquad
-  C_{D_s^0} \to -\frac1{V_s}\sum_{\vec x}\psi_s^\dagger\gamma_5\phi_c ,
+  C_{D_s} \to \frac1{V_s}\sum_{\vec x}\Psi_s^\dagger\Psi_c , \qquad
+  C_{D_s^0} \to -\frac1{V_s}\sum_{\vec x}\Psi_s^\dagger\gamma_5\Phi_c ,
 \end{equation}
-again keeping the real parts. They need no further inversions; $\psi_s$ of every strange quark is kept
+again keeping the real parts. They need no further inversions; $\Psi_s$ of every strange quark is kept
 until the charm quarks are done (one spinor field per strange quark).
 
 The OS correlators use the same $\xi$ and $t_0$ as the light correlators of the same sample,
-and both are averaged over the same sources,
-so they are correlated with $\langle PP\rangle$ of {\ttfamily onlinemeas} of the same trajectory.
-With {\ttfamily HeavyMesons = yes}, the heavy-light correlators use the same $t_0$ but independent noise;
-the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
+so they are correlated with the light correlators in {\ttfamily onlinemeas} of the same trajectory.
 
 \paragraph{Implementation.}
 \begin{center}
@@ -154,37 +150,33 @@ the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
   \hline
   label & correlator & estimator (sum over $\vec x$) & $\kappa_{q_1}\kappa_{q_2}$ \\
   \hline
-  {\ttfamily K}      & $C_K$ ($K^\pm$) & $+\re\,\psi_u^\dagger\psi_s$ & $\kappa_\ell\kappa_s$ \\
-  {\ttfamily K0}     & $C_{K^0}$ & $-\re\,\psi_u^\dagger\gamma_5\phi_s$ & $\kappa_\ell\kappa_s$ \\
-  {\ttfamily eta\_s} & $C_{\eta_s}$ (connected) & $-\re\,\psi_s^\dagger\gamma_5\phi_s$ & $\kappa_s^2$ \\
-  {\ttfamily ssbarp} & $C_{s\bar s'}$ & $+\psi_s^\dagger\psi_s$ & $\kappa_s^2$ \\
-  {\ttfamily Ds}     & $C_{D_s}$ & $+\re\,\psi_s^\dagger\psi_c$ & $\kappa_s\kappa_c$ \\
-  {\ttfamily Ds0}    & $C_{D_s^0}$ & $-\re\,\psi_s^\dagger\gamma_5\phi_c$ & $\kappa_s\kappa_c$ \\
+  {\ttfamily K}      & $C_K$ ($K^\pm$) & $+\re\,\Psi_u^\dagger\Psi_s$ & $\kappa_\ell\kappa_s$ \\
+  {\ttfamily K0}     & $C_{K^0}$ & $-\re\,\Psi_u^\dagger\gamma_5\Phi_s$ & $\kappa_\ell\kappa_s$ \\
+  {\ttfamily eta\_s} & $C_{\eta_s}$ (connected) & $-\re\,\Psi_s^\dagger\gamma_5\Phi_s$ & $\kappa_s^2$ \\
+  {\ttfamily ssbarp} & $C_{s\bar s'}$ & $+\Psi_s^\dagger\Psi_s$ & $\kappa_s^2$ \\
+  {\ttfamily Ds}     & $C_{D_s}$ & $+\re\,\Psi_s^\dagger\Psi_c$ & $\kappa_s\kappa_c$ \\
+  {\ttfamily Ds0}    & $C_{D_s^0}$ & $-\re\,\Psi_s^\dagger\gamma_5\Phi_c$ & $\kappa_s\kappa_c$ \\
   \hline
 \end{tabular}
 \end{center}
 
 \begin{itemize}
-  \item Normalisation: $\psi_u$, $\psi_s$ and $\phi_s$ are the propagators returned by {\ttfamily op\_invert},
+  \item Normalisation: $\Psi_u$, $\Psi_s$ and $\Phi_s$ are the propagators returned by {\ttfamily op\_invert},
         i.e.\ multiplied by $2\kappa$ of the respective operator. The sums are divided by
         $2\kappa_{q_1}\kappa_{q_2}V_s$, with the $\kappa$ of the two quarks as in the table.
-        This is the normalisation of $\langle PP\rangle$ of the light correlators ({\ttfamily onlinemeas} type $1$):
+        This is the normalisation of $\langle PP^\dagger\rangle$ of the light correlators ({\ttfamily onlinemeas} type $1$):
         if the strange operator is a copy of the light operator, {\ttfamily K} and {\ttfamily ssbarp} equal
-        $\langle PP\rangle$, and {\ttfamily K0} and {\ttfamily eta\_s} equal the connected neutral pion correlator.
+        $\langle PP^\dagger\rangle$, and {\ttfamily K0} and {\ttfamily eta\_s} equal the connected neutral pion correlator.
   \item The scalar products are summed over the local sites of each time slice by
         {\ttfamily os\_mesons\_contractions} (per OpenMP thread, static schedule), then over the threads
         in thread order and over the spatial MPI ranks, and finally gathered in $t$.
   \item $s'$ is inverted with the operator's {\ttfamily 2KappaMu} negated, so {\ttfamily AddDownPropagator}
         of the strange operator is not used. Both inversions start from a zero initial guess;
         the settings of the operator are restored afterwards.
-  \item Output: one self-describing file {\ttfamily os\_mesons.N} per trajectory {\ttfamily N}
-        (section~\ref{sec:output}), with the lines {\ttfamily K} \dots\ {\ttfamily ssbarp} of the table
-        for every strange operator, then for every charm operator, then {\ttfamily Ds} and {\ttfamily Ds0}
-        for every charm operator and every strange operator.
-        The correlators are averaged over the sources as in {\ttfamily onlinemeas.N}:
-        the sums over the sources are kept per OS quark and written after the last source.
-        {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\psi_u$,
-        $\psi_s$ and $\phi_s$.
+  \item Output: {\ttfamily os\_mesons.N} (section~\ref{sec:output}). The sums over the sources are kept
+        per OS quark and written after the last source.
+        {\ttfamily OSMesonsWriteSources} and {\ttfamily OSMesonsWritePropagators} write $\xi$, $\Psi_u$,
+        $\Psi_s$ and $\Phi_s$ (and $\Psi_c$, $\Phi_c$).
 \end{itemize}
 \endgroup
 

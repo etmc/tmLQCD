@@ -17,16 +17,16 @@ files in section~\ref{sec:output}.
 \paragraph{Setup.}
 The light doublet $\chi_\ell=(\chi_u,\chi_d)$ and the heavy doublet $\chi_h=(\chi_c,\chi_s)$ are described by
 \begin{equation}
-  D_\ell = D_W + i\mu\gamma_5\tau_3 , \qquad
-  D_h = D_W + i\mu_\sigma\gamma_5\tau_1 + \mu_\delta\tau_3 .
+  D_\ell = D_W + m_0 + i\mu_\ell\gamma_5\tau_3 , \qquad
+  D_h = D_W + m_0 + i\mu_\sigma\gamma_5\tau_1 + \mu_\delta\tau_3 .
   \label{eq:hm:Dh}
 \end{equation}
 In the input file they are operator $0$ (type {\ttfamily TMWILSON}, {\ttfamily WILSON} or
 {\ttfamily CLOVER}) and operator $1$ (type {\ttfamily DBTMWILSON} or {\ttfamily DBCLOVER}).
 
-The light operator is inverted only for the $u$ quark ($+\mu$).
+The light operator is inverted only for the $u$ quark ($+\mu_\ell$).
 For the heavy doublet, tmLQCD inverts
-$\tilde D_h = D_W + i\bar\mu\gamma_5\tau_3 - \bar\epsilon\tau_1$.
+$\tilde D_h = D_W + m_0 + i\bar\mu\gamma_5\tau_3 - \bar\epsilon\tau_1$.
 This operator is related to eq.~(\ref{eq:hm:Dh}) by a flavour rotation,
 \begin{equation}
   D_h = U \tilde D_h U^\dagger , \quad U=\frac{1-i\tau_2}{\sqrt2} , \quad
@@ -49,19 +49,20 @@ Since $\gamma_0\Gamma^\dagger\gamma_0=\eta_\Gamma\Gamma$ with $\eta_{\id}=1$ and
 we have $(\epsilon_\Gamma\bar\chi_d\Gamma\chi_h)^\dagger=\epsilon_\Gamma\,\bar\chi_h\Gamma\chi_d$.
 The dagger therefore gives no extra phase. The measured correlators are
 \begin{equation}
-  C^{h_ih_j}_{\Gamma_1\Gamma_2}(t) = \frac1V\sum_{\vec x}
-  \vev{O^{(h_i,\Gamma_1)}(\vec x,t_0+t)\,O^{(h_j,\Gamma_2)\dagger}(\vec 0,t_0)} .
+  C^{h_ih_j}_{\Gamma_1\Gamma_2}(t) = \frac1{V_s}\sum_{\vec x,\vec y}
+  \vev{O^{(h_i,\Gamma_1)}(\vec x,t_0+t)\,O^{(h_j,\Gamma_2)\dagger}(\vec y,t_0)} ,
 \end{equation}
+where $V_s$ is the spatial volume.
 This matrix is real and symmetric~\cite{baron2011computing}. $\Gamma_1$ sits at the sink and $\Gamma_2$ at the source.
 
 \paragraph{Wick contraction.}
 The contraction gives a fermion-loop sign $-1$.
 We then use $\gamma_5$-hermiticity of the twisted-mass light quark,
-$S_d(0|x)=\gamma_5 S_u(x|0)^\dagger\gamma_5$, to obtain
+$S_d(y|x)=\gamma_5 S_u(x|y)^\dagger\gamma_5$, to obtain, with $x=(\vec x,t_0+t)$ and $y=(\vec y,t_0)$,
 \begin{equation}
   C^{h_ih_j}_{\Gamma_1\Gamma_2}(t) = -\,\sigma_{h_i}\sigma_{h_j}\,\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}\,
-  \frac1V\sum_{\vec x}
-  \Tr\!\left[\Gamma_1\,S_h(x|0)_{h_ih_j}\,\Gamma_2\gamma_5\,S_u(x|0)^\dagger\gamma_5\right] .
+  \frac1{V_s}\sum_{\vec x,\vec y}
+  \Tr\!\left[\Gamma_1\,S_h(x|y)_{h_ih_j}\,\Gamma_2\gamma_5\,S_u(x|y)^\dagger\gamma_5\right] .
   \label{eq:hm:wick}
 \end{equation}
 Here $\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}=\epsilon_{\Gamma_1}\epsilon^*_{\Gamma_2}\eta_{\Gamma_2}$,
@@ -69,7 +70,6 @@ and the trace runs over spin and colour.
 
 \paragraph{Stochastic estimate.}
 The code uses the one-end trick on a time slice $t_0$, chosen at random or looping over all slices.
-With several sources, the correlators are averaged over the sources, each relative to its $t_0$.
 The source is a $\mathbb Z_2\times\mathbb Z_2$ colour noise $\xi_b(\vec y)$ with $E[\xi_b\,\xi^*_{b'}]=\delta_{bb'}$.
 It is spin diluted: the source with dilution index $\beta$ has Dirac components
 $\eta_{\substack{\alpha\beta\\ b}}(y)=\delta_{\alpha\beta}\,\xi_b(\vec y)\,\delta_{y_0,t_0}$.
@@ -80,20 +80,20 @@ Below, all indices are subscripts: the first row holds the Dirac (and flavour) i
 ordered (sink, source), and the second row holds the colour indices.
 The propagators computed by the code are
 \begin{equation}
-  \psi_{u\,\substack{\alpha\beta\\ c}}(x) = \sum_{\vec y,\,b} S_u(x|y)_{\substack{\alpha\beta\\ cb}}\;\xi_b(\vec y) ,
+  \Psi_{u\,\substack{\alpha\beta\\ c}}(x) = \sum_{\vec y,\,b} S_u(x|y)_{\substack{\alpha\beta\\ cb}}\;\xi_b(\vec y) ,
   \qquad
-  \psi_{h\,\substack{f\alpha,\,F\beta\\ c}}(x) = \sum_{\vec y,\,b} S_h(x|y)_{\substack{f\alpha,\,F\beta\\ cb}}\;\xi_b(\vec y) ,
+  \Psi_{h\,\substack{f\alpha,\,F\beta\\ c}}(x) = \sum_{\vec y,\,b} S_h(x|y)_{\substack{f\alpha,\,F\beta\\ cb}}\;\xi_b(\vec y) ,
 \end{equation}
 with $y=(\vec y,t_0)$. Each value of $\beta$ (and $F$) is one inversion,
 so there are 4 light and 8 doublet inversions per sample.
-Using $E[\xi_b\,\xi^*_{b'}]=\delta_{bb'}$, eq.~(\ref{eq:hm:wick}) becomes
+Using $E[\xi_b\,\xi^*_{b'}]=\delta_{bb'}$, the sum over $\vec y$ in eq.~(\ref{eq:hm:wick}) becomes
 \begin{equation}
-  \Tr[\dots] \;\to\;
+  \sum_{\vec y}\Tr[\dots] \;\to\;
   \sum_{\beta=0}^{3}\,\sum_{\alpha,\alpha'=0}^{3}\,\sum_{c=0}^{2}
   (\gamma_5\Gamma_2)_{\beta\beta}\;
-  \psi^*_{u\,\substack{\alpha\beta\\ c}}(x)\;
+  \Psi^*_{u\,\substack{\alpha\beta\\ c}}(x)\;
   (\gamma_5\Gamma_1)_{\alpha\alpha'}\;
-  \psi_{h\,\substack{h_i\alpha',\,h_j\beta\\ c}}(x) .
+  \Psi_{h\,\substack{h_i\alpha',\,h_j\beta\\ c}}(x) .
   \label{eq:hm:stoch}
 \end{equation}
 Both propagators carry the \emph{same} source index $\beta$.
@@ -115,12 +115,12 @@ $\gamma_5=\mathrm{diag}(1,1,-1,-1)$.
 \end{center}
 
 \begin{itemize}
-  \item {\ttfamily g1==0}: $\gamma_5$ is applied to $\psi_h$, giving $\gamma_5\Gamma_1$.
+  \item {\ttfamily g1==0}: $\gamma_5$ is applied to $\Psi_h$, giving $\gamma_5\Gamma_1$.
         {\ttfamily g2==0}: the term is multiplied by {\ttfamily g5\_diag[beta]}, giving $(\gamma_5\Gamma_2)_{\beta\beta}$.
         The sums over $\alpha$ and $c$ are done by {\ttfamily \_spinor\_scalar\_prod}.
   \item {\ttfamily sign\_hihj} $=\sigma_{h_i}\sigma_{h_j}$.
         For $\Gamma_1=\Gamma_2$, {\ttfamily sign\_g1g2} $=\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}=\pm1$ and the real part is kept.
-        For $\Gamma_1\neq\Gamma_2$, $\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}=i$; since $\mathrm{Re}(iz)=-\mathrm{Im}\,z$,
+        For $\Gamma_1\neq\Gamma_2$, $\epsilon_{\Gamma_1}\epsilon_{\Gamma_2}=i$; since $\re(iz)=-\im z$,
         the code uses sign $-1$ and keeps the imaginary part.
         The discarded part vanishes on average.
   \item The sums are reduced over the spatial MPI ranks and gathered in $t$.
@@ -128,16 +128,16 @@ $\gamma_5=\mathrm{diag}(1,1,-1,-1)$.
   \item Normalisation: the light propagator is returned by {\ttfamily op\_invert} multiplied by $2\kappa_\ell$,
         i.e.\ it is the propagator of the physical operator.
         The heavy propagator is in the raw inverter normalisation, i.e.\ $1/(2\kappa_h)$ times the physical one.
-        The sums are divided by $\kappa_\ell V$, which gives $C_\mathrm{phys}/(2\kappa_\ell\kappa_h)$,
+        The sums are divided by $\kappa_\ell V_s$, which gives $C_\mathrm{phys}/(2\kappa_\ell\kappa_h)$,
         the normalisation of {\ttfamily onlinemeas} (section~\ref{sec:output});
         $\kappa_\ell=\kappa_h$ in a unitary setup.
-  \item The light correlators $\langle PP\rangle$, $\langle A_0P\rangle$ and $\langle V_0P\rangle$ are computed from the same $\psi_u$
-        with the estimators of the standard online measurement, $+\sum\psi_u^\dagger\psi_u$,
-        $-\mathrm{Re}\sum\psi_u^\dagger\gamma_0\psi_u$ and $-\mathrm{Im}\sum\psi_u^\dagger\gamma_5\gamma_0\psi_u$
-        (summed over $\vec x$ and $\beta$), divided by $2\kappa_\ell^2V$.
-  \item Output: {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}), lines {\ttfamily pi} (light) and
-        {\ttfamily KD} with sink ({\ttfamily hi}, {\ttfamily g1}) and source ({\ttfamily hj}, {\ttfamily g2}),
-        written as {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
+  \item The light correlators ({\ttfamily pi} lines) are computed from the same $\Psi_u$
+        with the estimators of the standard online measurement, $+\sum\Psi_u^\dagger\Psi_u$,
+        $-\re\sum\Psi_u^\dagger\gamma_0\Psi_u$ and $-\im\sum\Psi_u^\dagger\gamma_5\gamma_0\Psi_u$
+        (summed over $\vec x$ and $\beta$), divided by $2\kappa_\ell^2V_s$.
+  \item Output: lines {\ttfamily pi} and {\ttfamily KD} of {\ttfamily heavy\_mesons.N} (section~\ref{sec:output});
+        sink ({\ttfamily hi}, {\ttfamily g1}) and source ({\ttfamily hj}, {\ttfamily g2}) are written as
+        {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
         for $(h,\Gamma)=(c,\id)$, $(c,\gamma_5)$, $(s,\id)$, $(s,\gamma_5)$.
 \end{itemize}
 
@@ -148,20 +148,20 @@ From the same heavy propagators (no further inversions) the code computes the co
   \Gamma\in\{\id,\,i\gamma_5\}\ (\mathtt{S},\,\mathtt{P}),\quad
   T\in\{\id,\tau_1,\tau_2,\tau_3\}\ (\mathtt{1},\,\mathtt{t1},\,\mathtt{t2},\,\mathtt{t3}),
 \end{equation}
-e.g.\ {\ttfamily P\_t3} $=\bar\chi_h i\gamma_5\tau_3\chi_h$. All $O_A$ are hermitian and
+e.g.\ {\ttfamily P\_t3} $=\bar\chi_h i\gamma_5\tau_3\chi_h$. All $O_A$ are hermitian, $O_A^\dagger=O_A$, and
 \begin{equation}
-  C_{AB}(t)=\frac1V\sum_{\vec x}\vev{O_A(\vec x,t_0+t)\,O_B(\vec 0,t_0)}_\mathrm{conn}
-  =-\frac1V\sum_{\vec x}\vev{\Tr\left[G_A\,S_h(x|0)\,G_B\,S_h(0|x)\right]} ,
+  C_{AB}(t)=\frac1{V_s}\sum_{\vec x,\vec y}\vev{O_A(\vec x,t_0+t)\,O_B^\dagger(\vec y,t_0)}_\mathrm{conn}
+  =-\frac1{V_s}\sum_{\vec x,\vec y}\vev{\Tr\left[G_A\,S_h(x|y)\,G_B\,S_h(y|x)\right]} ,
 \end{equation}
 with the trace over flavour, spin and colour. With the $\tau_3\gamma_5$-hermiticity
-$S_h(0|x)=\tau_3\gamma_5\,S_h(x|0)^\dagger\gamma_5\tau_3$ and the spin and flavour diluted sources,
+$S_h(y|x)=\tau_3\gamma_5\,S_h(x|y)^\dagger\gamma_5\tau_3$ and the spin and flavour diluted sources,
 the estimator is
 \begin{equation}
-  C_{AB}(t)\;\to\;-\frac1V\sum_{\vec x}\sum_{\beta,F,F'}(G_B\tau_3\gamma_5)_{F\beta,F'\beta}\;
-  \psi_{h,F'\beta}^\dagger(x)\,\gamma_5\tau_3G_A\,\psi_{h,F\beta}(x) ,
+  C_{AB}(t)\;\to\;-\frac1{V_s}\sum_{\vec x}\sum_{\beta,F,F'}(G_B\tau_3\gamma_5)_{F\beta,F'\beta}\;
+  \Psi_{h,F'\beta}^\dagger(x)\,\gamma_5\tau_3G_A\,\Psi_{h,F\beta}(x) ,
   \label{eq:hm:hh}
 \end{equation}
-where $\psi_{h,F\beta}$ is a vector in the sink indices $f\alpha c$.
+where $\Psi_{h,F\beta}$ is a vector in the sink indices $f\alpha c$.
 Since $(\gamma_5\tau_3G_A)^\dagger=c_A\,\gamma_5\tau_3G_A$ and $(G_B\tau_3\gamma_5)^\dagger=c_B\,G_B\tau_3\gamma_5$
 with signs $c_A,c_B=\pm1$, eq.~(\ref{eq:hm:hh}) obeys $C_{AB}^*=c_Ac_B\,C_{AB}$ for every noise sample:
 $C_{AB}$ is real for $c_Ac_B=+1$ and purely imaginary for $c_Ac_B=-1$.
@@ -181,7 +181,7 @@ Twisted boundary conditions break $\mathcal P$ and $\mathcal C$, since both reve
 the correlators left out below then no longer vanish, and the program prints a warning.
 Each symmetry maps every operator into itself up to a sign, $O_A\to s_AO_A$.
 Since the ensemble average is invariant, this gives the exact selection rule
-$\vev{O_AO_B}=s_As_B\vev{O_AO_B}$: a correlator with $s_As_B=-1$ vanishes. The signs are
+$\vev{O_AO_B^\dagger}=s_As_B\vev{O_AO_B^\dagger}$: a correlator with $s_As_B=-1$ vanishes. The signs are
 \begin{center}
 \begin{tabular}{lcccccccc}
   \hline
@@ -210,23 +210,17 @@ with different $\mathcal P\times\tau_3$ signs are purely imaginary.
 Time reversal $\chi(x)\to\gamma_0\gamma_5\tau_3\chi(-x_0,\vec x)$ gives the same signs
 as $\mathcal P\times\tau_3$, so $C_{AB}=C_{BA}$ in the ensemble average.
 Each block is thus a real matrix, symmetric on average, e.g.\ for a GEVP.
-Only the $9+9+1+1=20$ entries within the blocks are computed and written.
-
-\emph{Output order.} The lines {\ttfamily hh 1 1} (heavy operator $1$) are written block by block,
-in the order of the blocks above, i.e.\ ordered by their first operator in the list
-{\ttfamily S\_1}, {\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t1}, {\ttfamily S\_t2}, {\ttfamily P\_t2},
-{\ttfamily S\_t3}, {\ttfamily P\_t3}.
-Each block is written as its full $n\times n$ matrix, since $C_{AB}\neq C_{BA}$ on a single configuration.
-The operators keep the order of this list; the sink index runs outer and the source index inner.
-A block is thus a contiguous run of $n^2(T/2+1)$ lines; the header lists the blocks.
+Only the $9+9+1+1=20$ entries within the blocks are computed and written ({\ttfamily hh} lines,
+section~\ref{sec:output}), each block as its full $n\times n$ matrix, since $C_{AB}\neq C_{BA}$
+on a single configuration.
 
 \emph{Implementation.} Per site, the code sums the colour and spin products of the four flavour components
-$a=(F,f)$ of $\psi_{h,F\beta}$ (10 pairs $a'\le a$), separately for the upper and the lower spin components,
+$a=(F,f)$ of $\Psi_{h,F\beta}$ (10 pairs $a'\le a$), separately for the upper and the lower spin components,
 with the weights $1$ and $(\gamma_5)_{\beta\beta}$.
 After the sums over $\vec x$, $\beta$, threads and ranks, {\ttfamily heavy\_mesons\_hh} applies the flavour
 matrices $\tau_3T_A$ and $T_B\tau_3$ and the factors of $\Gamma_A$ and $\Gamma_B$.
 As for {\ttfamily KD}, the raw heavy propagators are $1/(2\kappa_h)$ times the physical ones, so the factor
-$2/V$ gives $C_\mathrm{phys}/(2\kappa_h^2)$.
+$2/V_s$ gives $C_\mathrm{phys}/(2\kappa_h^2)$.
 \endgroup
 
 %%% Local Variables:

@@ -39,60 +39,90 @@ configuration is saved. It contains the most recent gauge
 configuration and the status of the random number generator for a
 restart of the programme. 
 
-\subsubsection*{\ttfamily onlinemeas.N}
-Contains the online measurement for trajectory {\ttfamily N} if this
-feature is switched on. With several sources ({\ttfamily NoSamples} $>1$ or
-{\ttfamily AllTimeSlices = yes}), the correlators are averaged over the sources,
-each relative to its source time slice $t_0$. This also holds for
-{\ttfamily heavy\_mesons.N} and {\ttfamily os\_mesons.N}.
-In all three files the correlators are normalised as $C_\mathrm{phys}/(2\kappa_{q_1}\kappa_{q_2})$, with
-$C_\mathrm{phys}=\sum_{\vec x,\vec y}\langle O(\vec x,t_0+t)\,O(\vec y,t_0)^\dagger\rangle/V_s$
-for the propagators of the physical Dirac operators (e.g.\ $D_W+m_0+i\mu\gamma_5$) and the hopping
-parameters $\kappa_{q_1}$, $\kappa_{q_2}$ of the operators of the two quarks (all equal in a unitary setup).
-
-\subsubsection*{\ttfamily heavy\_mesons.N}
-Written by the {\ttfamily CORRELATORS} measurement if {\ttfamily HeavyMesons = yes}
-(see section~\ref{sec:heavymesons}), averaged over the sources as {\ttfamily onlinemeas.N}.
-The file is self-describing. A header of lines starting with {\ttfamily \#} gives the measurement,
-the trajectory, the number of sources, the lattice size, the normalisation, a table of the operators
-used (index, quark, $\kappa$, {\ttfamily 2KappaMu} or {\ttfamily 2KappaMuBar}, {\ttfamily 2KappaEpsBar}, $c_{sw}$)
-and the meaning of the labels. It is followed by the lines
+\subsubsection*{Correlator files}
+The {\ttfamily CORRELATORS} measurement (section~\ref{sec:onlinemeasinput}) writes for trajectory {\ttfamily N}
+the files and lines of table~\ref{tab:corrfiles}, depending on the input keywords.
+\begin{table}[tbp]
+\centering
+\begin{tabular}{lllll}
+  \hline
+  label & q1 q2 & sink & source & correlator \\
+  \hline
+  \multicolumn{5}{l}{{\ttfamily onlinemeas.N}: always (section~\ref{sec:online})} \\
+  type $1$, $2$, $6$ & & {\ttfamily P}, {\ttfamily A0}, {\ttfamily V0} & {\ttfamily P} & light pseudoscalar \\
+  \hline
+  \multicolumn{5}{l}{{\ttfamily heavy\_mesons.N}: {\ttfamily HeavyMesons = yes} (section~\ref{sec:heavymesons})} \\
+  {\ttfamily pi} & $0$ $0$ & {\ttfamily P}, {\ttfamily A0}, {\ttfamily V0} & {\ttfamily P} & light pseudoscalar \\
+  {\ttfamily KD} & $1$ $0$ & {\ttfamily S\_h}, {\ttfamily P\_h} & {\ttfamily S\_h}, {\ttfamily P\_h}
+                 & $K$/$D$ matrix, $h=c,s$ \\
+  {\ttfamily hh} & $1$ $1$ & \multicolumn{2}{l}{{\ttfamily S\_T}, {\ttfamily P\_T} within the blocks}
+                 & heavy-heavy, connected \\
+  \hline
+  \multicolumn{5}{l}{{\ttfamily os\_mesons.N}: {\ttfamily OSMesons = yes} (section~\ref{sec:osmesons})} \\
+  \multicolumn{5}{l}{\quad for every operator $s$ in {\ttfamily OSMesonsStrangeOperators}} \\
+  {\ttfamily K}      & $s$ $0$ & {\ttfamily P} & {\ttfamily P} & $K^\pm$ \\
+  {\ttfamily K0}     & $s$ $0$ & {\ttfamily S} & {\ttfamily S} & $K^0$ \\
+  {\ttfamily eta\_s} & $s$ $s$ & {\ttfamily S} & {\ttfamily S} & $\eta_s$ (connected) \\
+  {\ttfamily ssbarp} & $s$ $s$ & {\ttfamily P} & {\ttfamily P} & $s\bar s'$ \\
+  \multicolumn{5}{l}{\quad then for every operator $c$ in {\ttfamily OSMesonsCharmOperators}} \\
+  {\ttfamily D}      & $c$ $0$ & {\ttfamily P} & {\ttfamily P} & $D^\pm$ \\
+  {\ttfamily D0}     & $c$ $0$ & {\ttfamily S} & {\ttfamily S} & $D^0$ \\
+  {\ttfamily eta\_c} & $c$ $c$ & {\ttfamily S} & {\ttfamily S} & $\eta_c$ (connected) \\
+  {\ttfamily ccbarp} & $c$ $c$ & {\ttfamily P} & {\ttfamily P} & $c\bar c'$ \\
+  \multicolumn{5}{l}{\quad then, with both lists, for every $c$ and every $s$} \\
+  {\ttfamily Ds}     & $c$ $s$ & {\ttfamily P} & {\ttfamily P} & $D_s$ \\
+  {\ttfamily Ds0}    & $c$ $s$ & {\ttfamily S} & {\ttfamily S} & $D_s^0$ \\
+  \hline
+\end{tabular}
+\caption{Correlator files of the {\ttfamily CORRELATORS} measurement: input keywords, files and lines.}
+\label{tab:corrfiles}
+\end{table}
+{\ttfamily heavy\_mesons.N} and {\ttfamily os\_mesons.N} are self-describing. A header of lines starting with
+{\ttfamily \#} gives the measurement, the trajectory, the number of sources, the lattice size, the normalisation,
+a table of the operators used (index, quark, $\kappa$, {\ttfamily 2KappaMu} or {\ttfamily 2KappaMuBar},
+{\ttfamily 2KappaEpsBar}, $c_{sw}$) and the meaning of the labels. It is followed by the lines
 \begin{verbatim}
   label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
 \end{verbatim}
-where {\ttfamily q1}, {\ttfamily q2} are the operator indices of the two quarks, the heavier first
-($0$: the light quark), and {\ttfamily sink}, {\ttfamily source} the interpolating operators in the twisted basis.
-At $t=0$ and $t=T/2$ the last column is $0$. The file contains
-\begin{center}
-\begin{tabular}{llllll}
-  \hline
-  label & q1 & q2 & sink & source & correlators \\
-  \hline
-  {\ttfamily pi} & $0$ & $0$ & {\ttfamily P}, {\ttfamily A0}, {\ttfamily V0} & {\ttfamily P} & light pseudoscalar \\
-  {\ttfamily KD} & $1$ & $0$ & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s}
-                 & {\ttfamily S\_c}, {\ttfamily P\_c}, {\ttfamily S\_s}, {\ttfamily P\_s} & $4\times4$ $K$/$D$ matrix \\
-  {\ttfamily hh} & $1$ & $1$ & \multicolumn{2}{l}{{\ttfamily S\_T}, {\ttfamily P\_T} within the blocks}
-                 & heavy-heavy, connected \\
-  \hline
-\end{tabular}
-\end{center}
-with {\ttfamily P} $=\bar\chi i\gamma_5\chi$, {\ttfamily S} $=\bar\chi\chi$,
-{\ttfamily A0} $=\bar\chi\gamma_0\gamma_5\chi$ and {\ttfamily V0} $=\bar\chi\gamma_0\chi$.
+in the order of table~\ref{tab:corrfiles}, where {\ttfamily q1}, {\ttfamily q2} are the operator indices of the two quarks,
+the heavier first ($0$: the light quark), and {\ttfamily sink}, {\ttfamily source} the interpolating operators
+in the twisted basis, {\ttfamily P} $=\bar\chi i\gamma_5\chi$, {\ttfamily S} $=\bar\chi\chi$,
+{\ttfamily A0} $=\bar\chi\gamma_0\gamma_5\chi$, {\ttfamily V0} $=\bar\chi\gamma_0\chi$
+(the flavours are given in sections~\ref{sec:heavymesons} and~\ref{sec:osmesons}).
+At $t=0$ and $t=T/2$ the last column is $0$.
+
+With several sources ({\ttfamily NoSamples} $>1$ or {\ttfamily AllTimeSlices = yes}), the correlators of all
+three files are averaged over the sources, each relative to its source time slice $t_0$.
+They are normalised as $C_\mathrm{phys}/(2\kappa_{q_1}\kappa_{q_2})$, with
+$C_\mathrm{phys}=\sum_{\vec x,\vec y}\langle O(\vec x,t_0+t)\,O(\vec y,t_0)^\dagger\rangle/V_s$
+for the propagators of the physical Dirac operators (e.g.\ $D_W+m_0+i\mu\gamma_5$) and the hopping
+parameters $\kappa_{q_1}$, $\kappa_{q_2}$ of the operators of the two quarks (all equal in a unitary setup).
+In every line, the first $O$ is the sink operator and the second the source operator (columns {\ttfamily sink}
+and {\ttfamily source}; the type in {\ttfamily onlinemeas.N}).
+
+\subsubsection*{\ttfamily onlinemeas.N}
+The format and the correlators of the types $1$, $2$ and $6$ are described in section~\ref{sec:online}.
+
+\subsubsection*{\ttfamily heavy\_mesons.N}
 The {\ttfamily pi} lines, with $\bar\chi_d\Gamma\chi_u$ at the sink, are the real parts of $\langle PP^\dagger\rangle$,
 $i\langle A_0P^\dagger\rangle$ and $-\langle V_0P^\dagger\rangle$, as the types $1$, $2$, $6$ of {\ttfamily onlinemeas}
 (same estimators and normalisation), computed from the spin-diluted source of the heavy-meson measurement,
 so they differ from {\ttfamily onlinemeas} only by the noise.
 The {\ttfamily KD} lines are the matrix $C^{h_ih_j}_{\Gamma_1\Gamma_2}$ of section~\ref{sec:heavymesons},
-row by row (sink) and column by column (source),
-with {\ttfamily S\_h} $=\sigma_h\bar\chi_d\chi_h$, {\ttfamily P\_h} $=\sigma_h\bar\chi_d i\gamma_5\chi_h$,
-$\sigma_c=-1$, $\sigma_s=+1$. The header also states the normalisation.
+row by row (sink) and column by column (source) in the order {\ttfamily S\_c}, {\ttfamily P\_c},
+{\ttfamily S\_s}, {\ttfamily P\_s}, with {\ttfamily S\_h} $=\sigma_h\bar\chi_d\chi_h$,
+{\ttfamily P\_h} $=\sigma_h\bar\chi_d i\gamma_5\chi_h$, $\sigma_c=-1$, $\sigma_s=+1$.
 The {\ttfamily hh} lines are the correlators $C_{AB}$ of
 {\ttfamily S\_T} $=\bar\chi_hT\chi_h$ and {\ttfamily P\_T} $=\bar\chi_hi\gamma_5T\chi_h$, $T=1,\tau_1,\tau_2,\tau_3$
 (tokens {\ttfamily 1}, {\ttfamily t1}, {\ttfamily t2}, {\ttfamily t3}), within the four blocks
 $\{${\ttfamily S\_1}, {\ttfamily P\_t1}, {\ttfamily S\_t3}$\}$, $\{${\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t3}$\}$,
 $\{${\ttfamily S\_t2}$\}$, $\{${\ttfamily P\_t2}$\}$ of the exact symmetries (section~\ref{sec:heavymesons}).
-They are written block by block in this order, each block as its full matrix, sink outer and source inner.
 The entries between the blocks vanish in the ensemble average and are not written.
+The blocks are written in this order, i.e.\ ordered by their first operator in the token list
+{\ttfamily S\_1}, {\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t1}, {\ttfamily S\_t2}, {\ttfamily P\_t2},
+{\ttfamily S\_t3}, {\ttfamily P\_t3}. Each block is its full $n\times n$ matrix, with the operators in the order
+of this list, sink outer and source inner, i.e.\ a contiguous run of $n^2(T/2+1)$ lines.
+The header lists the blocks.
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}
 LIME files written if {\ttfamily HeavyMesonsWriteSources} or {\ttfamily HeavyMesonsWritePropagators}
@@ -142,9 +172,9 @@ is set, one set of files per source, with the suffix of the heavy-meson LIME fil
 Record $n$ can be read with {\ttfamily read\_spinor(even, odd, filename, n)}.\par}
 \begin{itemize}
 \item {\ttfamily os\_mesons\_source}: 1 record, the noise $\xi$ at $t_0$ (the source of the light correlators).
-\item {\ttfamily os\_mesons\_prop\_light}: 1 record, the light propagator $\psi_u$ ($+\mu_\ell$).
+\item {\ttfamily os\_mesons\_prop\_light}: 1 record, the light propagator $\Psi_u$ ($+\mu_\ell$).
 \item {\ttfamily os\_mesons\_prop\_strange.opXX}: 2 records per strange operator {\ttfamily XX},
-  $\psi_s$ ($s$ on $\xi$) and $\phi_s$ ($s'$ on $\gamma_5\xi$).
+  $\Psi_s$ ($s$ on $\xi$) and $\Phi_s$ ($s'$ on $\gamma_5\xi$).
 \item {\ttfamily os\_mesons\_prop\_charm.opXX}: the same for every charm operator {\ttfamily XX}.
 \end{itemize}
 
