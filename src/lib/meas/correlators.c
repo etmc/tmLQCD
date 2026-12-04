@@ -154,13 +154,13 @@ static const struct {
     {"strange",
      "OSMesonsStrangeOperators",
      {"K", "K0", "eta_s", "ssbarp"},
-     "K = sbar i g5 d, K0 = s'bar i g5 d, eta_s = sbar i g5 s'' (connected), ssbarp = sbar i g5 "
-     "s' (physical basis, see doc/os_mesons.tex)"},
+     "K = dbar i g5 s, K0 = dbar i g5 s', eta_s = s''bar i g5 s (connected), ssbarp = s'bar i g5 "
+     "s (physical basis, see doc/os_mesons.tex)"},
     {"charm",
      "OSMesonsCharmOperators",
      {"D", "D0", "eta_c", "ccbarp"},
-     "D = cbar i g5 d, D0 = c'bar i g5 d, eta_c = cbar i g5 c'' (connected), ccbarp = cbar i g5 "
-     "c' (physical basis, see doc/os_mesons.tex)"}};
+     "D = dbar i g5 c, D0 = dbar i g5 c', eta_c = c''bar i g5 c (connected), ccbarp = c'bar i g5 "
+     "c (physical basis, see doc/os_mesons.tex)"}};
 
 // number of OS quarks of the measurement meas, and flavour and operator index of the OS quark k
 static inline int os_no_quarks(const measurement *const meas) {
@@ -361,12 +361,13 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
 
 /******************************************************
  *
- * This routine computes the correlators
- * <PP>, <PA> and <PV> (<source sink>)
+ * This routine computes the correlators (onlinemeas types 1, 2, 6)
+ * Re <P P^+>, Re i<A0 P^+> and -Re <V0 P^+> (sink operator first,
+ * P = dbar i g5 u, A0 = dbar g0 g5 u, V0 = dbar g0 u)
  * using a stochastic time slice source
  * and only one inversion (actually A_0)
  *
- * for <AP> we would need another inversion
+ * for <P A0^+> we would need another inversion
  *
  *
  *
@@ -408,7 +409,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
   // the correlators are averaged over all n_sources sources
   const int n_sources = max_samples * max_time_slices;
   const int T_glob = g_nproc_t * T;
-  // sums over the sources of <PP>, <PA>, <PV> relative to the source time slice
+  // sums over the sources of the types 1, 2, 6 relative to the source time slice
   // (c_sum[k * T_glob + t]) and of the OS-meson correlators (c_sum_os, see os_mesons_measurement),
   // on the rank that writes the output
   double *const c_sum = calloc((size_t)3 * T_glob, sizeof(double));
@@ -524,7 +525,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
 
       /* and add everything to the sums over the sources */
       if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-        // <PP>, <PA>, <PV>, relative to the source time slice t0
+        // types 1, 2, 6, relative to the source time slice t0
         const double *const C[3] = {Cpp, Cpa, Cp4};
         for (int k = 0; k < 3; k++) {
           add_to_sum_over_sources(c_sum + (size_t)k * T_glob, C[k], 1, t0, T_glob, first_source);
@@ -558,7 +559,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
 
   /* write the averages over the sources into a file */
   if (g_mpi_time_rank == 0 && g_proc_coords[0] == 0) {
-    // <PP>, <PA>, <PV> (types 1, 2, 6)
+    // types 1, 2, 6
     const int type[3] = {1, 2, 6};
     snprintf(filename, TM_OMEAS_FILENAME_LENGTH, "onlinemeas.%06d", traj);
     ofs = fopen(filename, "w");
@@ -1204,8 +1205,9 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
     static const char *const definitions[] = {
         "interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi, A0 = chibar "
         "gamma_0 gamma_5 chi, V0 = chibar gamma_0 chi",
-        "pi = dbar u: sink P, A0, V0 and source P as onlinemeas types 1, 2, 6 (same estimators "
-        "and phases), from the spin-diluted source of this measurement",
+        "pi = dbar u: sink P, A0, V0 and source P, Re <P P^+>, Re i<A0 P^+>, -Re <V0 P^+> as "
+        "onlinemeas types 1, 2, 6 (same estimators), from the spin-diluted source of this "
+        "measurement",
         "KD = dbar h, h = c, s: S_h = sigma_h dbar h, P_h = sigma_h dbar i g5 h, sigma_c = -1, "
         "sigma_s = +1, heavy doublet in the basis of doc/heavy_mesons.tex",
         "hh = connected chibar G chi of the heavy doublet chi = (c, s): S_T = chibar T chi, P_T = "
@@ -1223,7 +1225,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
                             "mu_delta tau_3 (heavy)",
                             2, ops, roles, definitions);
 
-    // light correlators <PP>, <A0 P>, <V0 P> (onlinemeas types 1, 2, 6)
+    // light correlators Re <P P^+>, Re i<A0 P^+>, -Re <V0 P^+> (onlinemeas types 1, 2, 6)
     static const char *const light_sink[HM_LIGHT] = {"P", "A0", "V0"};
     for (size_t k = 0; k < HM_LIGHT; k++) {
       write_labelled_correlator(ofs, "pi", i1, i1, light_sink[k], "P", c_sum + k, HM_N_CORR,
@@ -1358,14 +1360,15 @@ static void os_mesons_contractions(double *const corr_thr, const size_t n_corr,
  * Per OS quark two inversions:
  *   psi_s = D_s^{-1} xi,  phi_s = D_s'^{-1} gamma_5 xi
  * (as returned by op_invert, i.e. physical propagators). At maximal twist the pseudoscalar
- * densities of the physical basis are pseudoscalar densities in the twisted basis for (s, d) and
- * (s, s'), and scalar densities for (s', d) and (s, s), which gives the correlators (Re: the
- * imaginary parts are lattice artefacts and are dropped, see the OS paper)
- *   l = 0 K      (sbar  i g5 d):  + Re sum_x psi_u^+ psi_s
- *   l = 1 K0     (s'bar i g5 d):  - Re sum_x psi_u^+ g5 phi_s
- *   l = 2 eta_s  (sbar  i g5 s, connected only):
- *                                 - Re sum_x psi_s^+ g5 phi_s
- *   l = 3 ssbarp (sbar i g5 s'):  + sum_x psi_s^+ psi_s
+ * densities of the physical basis are pseudoscalar densities in the twisted basis for (d, s) and
+ * (s', s), and scalar densities for (d, s') and (s'', s), which gives the correlators
+ * <O(x) O(y)^+> with the operator O at the sink (Re: the imaginary parts are lattice artefacts
+ * and are dropped, see the OS paper)
+ *   l = 0 K      (dbar   i g5 s):  + Re sum_x psi_u^+ psi_s
+ *   l = 1 K0     (dbar   i g5 s'): - Re sum_x psi_u^+ g5 phi_s
+ *   l = 2 eta_s  (s''bar i g5 s, connected only):
+ *                                  - Re sum_x psi_s^+ g5 phi_s
+ *   l = 3 ssbarp (s'bar  i g5 s):  + sum_x psi_s^+ psi_s
  * each divided by 2 kappa_q1 kappa_q2 V_s (V_s: spatial volume; normalisation of all correlator
  * files, see write_correlator_header), with the kappa of the strange operator for s, s' and of
  * operator 0 for d. With s = a copy of the light operator, K and ssbarp equal Cpp (onlinemeas
@@ -1373,8 +1376,8 @@ static void os_mesons_contractions(double *const corr_thr, const size_t n_corr,
  * With strange and charm quarks, also the D_s correlators of every pair of a charm and a strange
  * quark: the K, K0 contractions with s' in the role of d (psi_u -> psi_s) and c in the role of s
  * (psi_c = D_c^{-1} xi, phi_c = D_c'^{-1} gamma_5 xi), no further inversions,
- *   l = 0 Ds     (cbar  i g5 s'): + Re sum_x psi_s^+ psi_c
- *   l = 1 Ds0    (c'bar i g5 s'): - Re sum_x psi_s^+ g5 phi_c
+ *   l = 0 Ds     (s'bar  i g5 c):  + Re sum_x psi_s^+ psi_c
+ *   l = 1 Ds0    (s'bar  i g5 c'): - Re sum_x psi_s^+ g5 phi_c
  * divided by 2 kappa_c kappa_s V_s. For them psi_s of every strange quark is kept until the charm
  * quarks (one spinor field per strange quark).
  * The correlators of this source (time slice t0) are added to the sums over the sources c_sum_os
@@ -1601,7 +1604,7 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
     definitions[n_def++] = os_flavour[OS_CHARM].definition;
   }
   if (meas->no_os_strange_operators > 0 && meas->no_os_charm_operators > 0) {
-    definitions[n_def++] = "Ds = cbar i g5 s', Ds0 = c'bar i g5 s' (physical basis, see "
+    definitions[n_def++] = "Ds = s'bar i g5 c, Ds0 = s'bar i g5 c' (physical basis, see "
                            "doc/os_mesons.tex)";
   }
   definitions[n_def] = NULL;

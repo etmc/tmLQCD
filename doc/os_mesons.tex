@@ -42,12 +42,12 @@ with $s\to c$; only the labels ({\ttfamily D}, {\ttfamily D0}, {\ttfamily eta\_c
 and the name of the propagator files differ.
 
 \paragraph{Operators.}
-In the physical basis, the measured mesons are~\cite{Ottnad:2015hva}
+In the physical basis, the sink operators of the measured mesons are~\cite{Ottnad:2015hva}
 \begin{equation}
-  O_{K} = \bar\psi_s\,i\gamma_5\,\psi_d , \quad
-  O_{K^0} = \bar\psi_{s'}\,i\gamma_5\,\psi_d , \quad
-  O_{\eta_s} = \bar\psi_s\,i\gamma_5\,\psi_{s''} , \quad
-  O_{s\bar s'} = \bar\psi_s\,i\gamma_5\,\psi_{s'} .
+  O_{K} = \bar\psi_d\,i\gamma_5\,\psi_s , \quad
+  O_{K^0} = \bar\psi_d\,i\gamma_5\,\psi_{s'} , \quad
+  O_{\eta_s} = \bar\psi_{s''}\,i\gamma_5\,\psi_s , \quad
+  O_{s\bar s'} = \bar\psi_{s'}\,i\gamma_5\,\psi_s .
 \end{equation}
 Here $s''$ is a further OS strange quark with $\mu_{s''}=\mu_s$, so the $\eta_s$ correlator is the
 connected part of the $\bar\psi_s i\gamma_5\psi_s$ correlator, without disconnected diagrams.
@@ -68,15 +68,15 @@ with $r_q=\mathrm{sign}(\mu_q)$. Hence
 \end{equation}
 With $r\equiv r_u=r_s=r_{s''}=-r_d=-r_{s'}$, this gives
 \begin{equation}
-  O_{K} = \bar\chi_s\,i\gamma_5\,\chi_d , \quad
-  O_{K^0} = r\,\bar\chi_{s'}\chi_d , \quad
-  O_{\eta_s} = -r\,\bar\chi_s\chi_{s''} , \quad
-  O_{s\bar s'} = \bar\chi_s\,i\gamma_5\,\chi_{s'} ,
+  O_{K} = \bar\chi_d\,i\gamma_5\,\chi_s , \quad
+  O_{K^0} = r\,\bar\chi_d\chi_{s'} , \quad
+  O_{\eta_s} = -r\,\bar\chi_{s''}\chi_s , \quad
+  O_{s\bar s'} = \bar\chi_{s'}\,i\gamma_5\,\chi_s ,
 \end{equation}
 i.e.\ $K$ and $s\bar s'$ are pseudoscalar and $K^0$ and $\eta_s$ are scalar densities in the twisted basis.
 The code computes these twisted-basis correlators. If $\mu_s$ had the sign opposite to $\mu_\ell$,
 the same contractions for $K$ and $K^0$ would be correlators of the scalar densities
-$\bar\psi_s\psi_d$ and $\bar\psi_{s'}\psi_d$ of the physical basis, not kaon correlators.
+$\bar\psi_d\psi_s$ and $\bar\psi_d\psi_{s'}$ of the physical basis, not kaon correlators.
 This is why a {\ttfamily 2KappaMu} of a strange operator with the sign opposite to the light quark
 is a fatal error, as is an untwisted light quark.
 The identification also requires maximal twist, i.e.\ $m_0$ at its critical value for the light and the strange quarks.
@@ -91,7 +91,7 @@ the fermion-loop sign $-1$ and the $\gamma_5$-hermiticity of the OS propagators 
 the correlators with $y=(\vec y,t_0)$ and $x=(\vec x,t_0+t)$ become
 \begin{equation}
   \begin{aligned}
-    C_X(t) &= \frac1{V_s}\sum_{\vec x,\vec y}\vev{O_X^\dagger(x)\,O_X(y)} , \\
+    C_X(t) &= \frac1{V_s}\sum_{\vec x,\vec y}\vev{O_X(x)\,O_X^\dagger(y)} , \\
     C_{K}(t) &= \frac1{V_s}\sum_{\vec x,\vec y}\Tr\!\left[S_s(x|y)\,S_u(x|y)^\dagger\right] , &
     C_{K^0}(t) &= -\frac1{V_s}\sum_{\vec x,\vec y}\Tr\!\left[S_{s'}(x|y)\,\gamma_5 S_u(x|y)^\dagger\gamma_5\right] , \\
     C_{s\bar s'}(t) &= \frac1{V_s}\sum_{\vec x,\vec y}\Tr\!\left[S_s(x|y)\,S_s(x|y)^\dagger\right] , &
@@ -129,8 +129,8 @@ the analogous argument holds for $K$ and $K^0$.
 \paragraph{$D_s$ mesons.}
 If strange and charm operators are given, the code also computes for every pair of a charm and a strange quark
 \begin{equation}
-  O_{D_s} = \bar\psi_c\,i\gamma_5\,\psi_{s'} = \bar\chi_c\,i\gamma_5\,\chi_{s'} , \qquad
-  O_{D_s^0} = \bar\psi_{c'}\,i\gamma_5\,\psi_{s'} = r\,\bar\chi_{c'}\chi_{s'} ,
+  O_{D_s} = \bar\psi_{s'}\,i\gamma_5\,\psi_c = \bar\chi_{s'}\,i\gamma_5\,\chi_c , \qquad
+  O_{D_s^0} = \bar\psi_{s'}\,i\gamma_5\,\psi_{c'} = r\,\bar\chi_{s'}\chi_{c'} ,
 \end{equation}
 i.e.\ $K$ and $K^0$ with $s'$ in the role of $d$ and $c$ in the role of $s$
 ($s$ is the $\gamma_5$-partner of $s'$ as $u$ is the one of $d$).
