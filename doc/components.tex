@@ -421,9 +421,9 @@ $\langle PP^\dagger\rangle$ to extract the so called PCAC quark mass and
 $\langle V_0P^\dagger\rangle$ to measure the renormalisation constant $Z_\mathrm{V}$. For
 details we refer the reader to Ref.~\cite{Boucaud:2008xu}.
 
-These online measurements are controlled with the two following input
-parameters: {\ttfamily PerformOnlineMeasurements} to switch them on or
-off and to specify the frequency {\ttfamily OnlineMeasurementsFreq}. The three
+These online measurements are switched on in the input file by a measurement
+of type {\ttfamily CORRELATORS} (section~\ref{sec:onlinemeasinput}); its option
+{\ttfamily Frequency = n} runs them every $n$-th trajectory. The three
 correlation functions are saved in files named {\ttfamily
   onlinemeas.n}, where {\ttfamily n} is the trajectory number. With
 several sources per trajectory, they are averaged over the sources. Every
