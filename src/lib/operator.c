@@ -53,6 +53,7 @@
 #include "operator/clovertm_operators_32.h"
 #include "operator/tm_operators.h"
 #include "operator/tm_operators_nd.h"
+#include "phmc.h"
 #include "read_input.h"
 #include "solver/eigenvalues.h"
 #include "solver/index_jd.h"
@@ -639,18 +640,21 @@ void op_backup_restore_globals(const backup_restore_t mode) {
   static double backup_c_sw;
   static double backup_mubar;
   static double backup_epsbar;
+  static double backup_invmaxev;
   if (mode == TM_BACKUP_GLOBALS) {
     backup_kappa = g_kappa;
     backup_c_sw = g_c_sw;
     backup_mu = g_mu;
     backup_mubar = g_mubar;
     backup_epsbar = g_epsbar;
+    backup_invmaxev = phmc_invmaxev;
   } else {
     g_kappa = backup_kappa;
     g_c_sw = backup_c_sw;
     g_mu = backup_mu;
     g_mubar = backup_mubar;
     g_epsbar = backup_epsbar;
+    phmc_invmaxev = backup_invmaxev;
     boundary(g_kappa);
   }
 }
@@ -667,6 +671,9 @@ void op_set_globals(const int op_id) {
   if (op->type == DBTMWILSON || op->type == DBCLOVER) {
     g_mubar = op->mubar;
     g_epsbar = op->epsbar;
+    // the nondegenerate operators are multiplied by phmc_invmaxev, which the rational monomials
+    // of the HMC set to 1/sqrt(StildeMax): the doublet is inverted without this scaling
+    phmc_invmaxev = 1.;
   }
   if (g_debug_level > 2 && g_proc_id == 0) {
     printf("# op_set_globals set globals to:\n");
