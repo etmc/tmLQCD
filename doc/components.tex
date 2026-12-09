@@ -427,15 +427,13 @@ of type {\ttfamily CORRELATORS} (section~\ref{sec:onlinemeasinput}); its option
 correlation functions are saved in files named {\ttfamily
   onlinemeas.n}, where {\ttfamily n} is the trajectory number. With
 several sources per trajectory, they are averaged over the sources. Every
-file contains five columns, specifying the type, the operator type and the
-Euclidean time $t$. The last two columns are the values of the
-correlation function itself, $C(t)$ and $C(-t)$, respectively. The
+file contains four columns: the type, the operator type, the Euclidean time
+$t=0,\dots,T-1$, counted from the source time slice $t_0$, and the correlation
+function $C(t_0+t)$. The
 type is equal to $1$, $2$ or $6$ for the real parts of $\langle PP^\dagger\rangle$,
 $i\langle A_0P^\dagger\rangle$ and $-\langle V_0P^\dagger\rangle$, normalised as given in
 section~\ref{sec:output}. The operator type is for online measurements always equal
-to $1$ for local source and sink (no smearing of any kind), and the
-time runs from $0$ to $T/2$. Hence, $C(-t)= C(T-t)$. $C(-0)$ and
-$C(-T/2)$ are set to zero for convenience.
+to $1$ for local source and sink (no smearing of any kind).
 
 In addition to correlation functions also the minimal and the maximal
 eigenvalues of the $(\gamma_5 D)^2$ can be measured.

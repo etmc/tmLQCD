@@ -82,14 +82,14 @@ the files and lines of table~\ref{tab:corrfiles}, depending on the input keyword
 a table of the operators used (index, quark, $\kappa$, {\ttfamily 2KappaMu} or {\ttfamily 2KappaMuBar},
 {\ttfamily 2KappaEpsBar}, $c_{sw}$) and the meaning of the labels. It is followed by the lines
 \begin{verbatim}
-  label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)      t = 0 ... T/2
+  label  q1  q2  sink  source  t  C(t0+t)      t = 0 ... T-1
 \end{verbatim}
 in the order of table~\ref{tab:corrfiles}, where {\ttfamily q1}, {\ttfamily q2} are the operator indices of the two quarks,
 the heavier first ($0$: the light quark), and {\ttfamily sink}, {\ttfamily source} the interpolating operators
 in the twisted basis, {\ttfamily P} $=\bar\chi i\gamma_5\chi$, {\ttfamily S} $=\bar\chi\chi$,
 {\ttfamily A0} $=\bar\chi\gamma_0\gamma_5\chi$, {\ttfamily V0} $=\bar\chi\gamma_0\chi$
 (the flavours are given in sections~\ref{sec:heavymesons} and~\ref{sec:osmesons}).
-At $t=0$ and $t=T/2$ the last column is $0$.
+The time $t$ is counted from the source time slice $t_0$ (periodically), as in {\ttfamily onlinemeas.N}.
 
 With several sources ({\ttfamily NoSamples} $>1$ or {\ttfamily AllTimeSlices = yes}), the correlators of all
 three files are averaged over the sources, each relative to its source time slice $t_0$.
@@ -121,7 +121,7 @@ The entries between the blocks vanish in the ensemble average and are not writte
 The blocks are written in this order, i.e.\ ordered by their first operator in the token list
 {\ttfamily S\_1}, {\ttfamily P\_1}, {\ttfamily S\_t1}, {\ttfamily P\_t1}, {\ttfamily S\_t2}, {\ttfamily P\_t2},
 {\ttfamily S\_t3}, {\ttfamily P\_t3}. Each block is its full $n\times n$ matrix, with the operators in the order
-of this list, sink outer and source inner, i.e.\ a contiguous run of $n^2(T/2+1)$ lines.
+of this list, sink outer and source inner, i.e.\ a contiguous run of $n^2\,T$ lines.
 The header lists the blocks.
 
 \subsubsection*{\ttfamily heavy\_mesons\_source/prop\_light/prop\_heavy.<suffix>}

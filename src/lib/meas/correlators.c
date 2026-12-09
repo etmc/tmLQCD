@@ -71,24 +71,19 @@ static void add_to_sum_over_sources(double *const c_sum, const double *const c, 
 }
 
 // writes the average over n_sources sources of a correlator, c_sum[t * stride] / n_sources
-// (c_sum: sum over the sources, t = 0..T_glob-1 relative to the source time slice), in the
-// onlinemeas format: one line "<prefix>  t  C(t)  C(-t)" for t = 0..T_glob/2 with
-// C(-t) = C(T_glob-t), C(-0) and C(-T_glob/2) are set to zero
+// (c_sum: sum over the sources, t = 0..T_glob-1 relative to the source time slice t0), as the
+// lines "<prefix>  t  C(t0+t)" for t = 0..T_glob-1 (the format of all correlator files)
 static void write_correlator(FILE *const ofs, const char *const prefix, const double *const c_sum,
                              const size_t stride, const int n_sources, const int T_glob) {
-  int t;
-  fprintf(ofs, "%s  0  %.16e  %.16e\n", prefix, c_sum[0] / n_sources, 0.0);
-  for (t = 1; t < T_glob / 2; t++) {
-    fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources,
-            c_sum[(size_t)(T_glob - t) * stride] / n_sources);
+  for (int t = 0; t < T_glob; t++) {
+    fprintf(ofs, "%s  %d  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources);
   }
-  fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources, 0.0);
 }
 
 // The heavy- and OS-meson correlators are written into self-describing files (see
 // doc/output.tex): a header of '#' lines (measurement, sources, lattice, normalisation,
 // operators, definitions of the labels) and the lines
-// "label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)", where q1, q2 are the operator indices of
+// "label  q1  q2  sink  source  t  C(t0+t)" (t = 0..T-1), where q1, q2 are the operator indices of
 // the two quarks (heavier first) and sink, source the interpolators.
 // Normalisation of all correlator files (onlinemeas, heavy_mesons, os_mesons):
 // C_phys / (2 kappa_q1 kappa_q2), where C_phys is computed with the propagators of the physical
@@ -120,7 +115,7 @@ static void write_correlator_header(FILE *const ofs, const char *const title, co
   for (const char *const *d = definitions; *d != NULL; d++) {
     fprintf(ofs, "# %s\n", *d);
   }
-  fprintf(ofs, "# columns: label  q1  q2  sink  source  t  C(t0+t)  C(t0-t)\n");
+  fprintf(ofs, "# columns: label  q1  q2  sink  source  t  C(t0+t), t = 0 ... T-1\n");
 }
 
 // writes one correlator (see write_correlator) of a self-describing correlator file, with the
