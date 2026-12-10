@@ -10,7 +10,6 @@ InitialStoreCounter = 0
 ReversibilityCheck = no
 DebugLevel = 1
 Seed = 127782
-ompnumthreads=2
 
 # ---- action: pure SU(3) Wilson plaquette gauge action ----
 BeginMonomial GAUGE
