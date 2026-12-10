@@ -131,7 +131,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: qphix/build
-          key: ${{ runner.os }}-haswell-qphix
+          key: ${{ runner.os }}-haswell-qphix-26.04
 
       - name: build_qphix
         working-directory: ${{github.workspace}}/qphix/build
