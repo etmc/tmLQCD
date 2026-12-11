@@ -154,6 +154,10 @@ jobs:
           for i in $(seq 0 2 18); do \
             f=onlinemeas.$(printf %06d $i); \
             numdiff -r 1e-5 ${f} ${refpath}/${f}; \
+            f=heavy_mesons.$(printf %06d $i); \
+            numdiff -r 1e-5 ${f} ${refpath}/${f}; \
+            f=os_mesons.$(printf %06d $i); \
+            numdiff -r 1e-5 ${f} ${refpath}/${f}; \
           done
 
 
