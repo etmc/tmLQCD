@@ -72,12 +72,26 @@ static void add_to_sum_over_sources(double *const c_sum, const double *const c, 
 
 // writes the average over n_sources sources of a correlator, c_sum[t * stride] / n_sources
 // (c_sum: sum over the sources, t = 0..T_glob-1 relative to the source time slice t0), as the
-// lines "<prefix>  t  C(t0+t)" for t = 0..T_glob-1 (the format of all correlator files)
+// lines "<prefix>  t  C(t0+t)" for t = 0..T_glob-1 (heavy_mesons, os_mesons)
 static void write_correlator(FILE *const ofs, const char *const prefix, const double *const c_sum,
                              const size_t stride, const int n_sources, const int T_glob) {
   for (int t = 0; t < T_glob; t++) {
     fprintf(ofs, "%s  %d  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources);
   }
+}
+
+// writes the same average in the folded onlinemeas format: one line "<prefix>  t  C(t)  C(-t)"
+// for t = 0..T_glob/2 with C(-t) = C(T_glob-t), C(-0) and C(-T_glob/2) are set to zero
+static void write_correlator_folded(FILE *const ofs, const char *const prefix,
+                                    const double *const c_sum, const size_t stride,
+                                    const int n_sources, const int T_glob) {
+  int t;
+  fprintf(ofs, "%s  0  %.16e  %.16e\n", prefix, c_sum[0] / n_sources, 0.0);
+  for (t = 1; t < T_glob / 2; t++) {
+    fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources,
+            c_sum[(size_t)(T_glob - t) * stride] / n_sources);
+  }
+  fprintf(ofs, "%s  %d  %.16e  %.16e\n", prefix, t, c_sum[(size_t)t * stride] / n_sources, 0.0);
 }
 
 // The heavy- and OS-meson correlators are written into self-describing files (see
@@ -561,7 +575,7 @@ void light_correlators_measurement(const int traj, const int id, const int ieo) 
     for (int k = 0; k < 3; k++) {
       char prefix[32];
       snprintf(prefix, sizeof(prefix), "%d  1", type[k]);
-      write_correlator(ofs, prefix, c_sum + (size_t)k * T_glob, 1, n_sources, T_glob);
+      write_correlator_folded(ofs, prefix, c_sum + (size_t)k * T_glob, 1, n_sources, T_glob);
     }
     fclose(ofs);
   }
