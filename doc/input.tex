@@ -180,11 +180,6 @@ supported general input paramters:
   Whether or not to use even/odd preconditioning in the invert
   executable.
 
-\item {\ttfamily OMPNumThreads}:\\
-  Number of OpenMP threads to use per process when compiled with 
-  OpenMP support. On some architectures, the {\ttfamily OMP\_NUM\_THREADS}
-  environment variable needs to be set to the same value for correct
-  operation. The default is 1.
 \item  {\ttfamily BarrierMonomialsConverge}:\\
   Possible values:  {\ttfamily yes} or  {\ttfamily no}. The default is  {\ttfamily no}. 
   If set to  {\ttfamily yes} the convergence is checked for each monomial, 
@@ -777,22 +772,81 @@ where {\ttfamily TYPE} can be currently one of the following:
 \item {\ttfamily CORRELATORS}:
   \begin{itemize}
   \item {\ttfamily MaxSolverIterations}
+  \item {\ttfamily NoSamples} \\
+    Number of stochastic sources per measurement, each on a randomly chosen time slice
+    (default $1$). It must be in $1,\dots,970$, otherwise the program stops: with more samples,
+    sources of the same configuration would get the same noise.
+  \item {\ttfamily AllTimeSlices} \\
+    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, there is one source on every
+    time slice $t_0=0,\dots,T-1$, and {\ttfamily NoSamples} is ignored.
   \end{itemize}
   this is for zero temperature, so the stochastic source is at fixed
-  $t$. In addition it needs an operator defined in the input file,
-  otherwise it will do nothing. (see input keywords for {\ttfamily invert} above)
+  $t$. In addition it needs the light quark as the first operator (operator $0$) in the
+  input file, of type {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER};
+  otherwise the program stops. (see input keywords for {\ttfamily invert} above)
 
-  Heavy-light meson correlators (section~\ref{sec:heavymesons}) are controlled by
+  All correlators (light, heavy and OS mesons) are averaged over the sources of a measurement,
+  each relative to its source time slice $t_0$, and written once per trajectory
+  (section~\ref{sec:output} lists which file and line holds which correlator).
+
+  Heavy-light and heavy-heavy meson correlators (section~\ref{sec:heavymesons}) are controlled by
   \begin{itemize}
   \item {\ttfamily HeavyMesons} \\
-    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the $K$ and $D$ correlators
-    are computed in addition. This needs two operators in the input file: the first one of type
+    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the $K$ and $D$ correlators and the
+    connected heavy-heavy correlators
+    are computed in addition and written to {\ttfamily heavy\_mesons.N} (section~\ref{sec:output}). This needs two operators in the input file: the first one of type
     {\ttfamily TMWILSON}, {\ttfamily WILSON} or {\ttfamily CLOVER} (light doublet),
     the second one of type {\ttfamily DBTMWILSON} or {\ttfamily DBCLOVER} (heavy doublet).
+    With {\ttfamily UseExternalInverter = quda} for the heavy doublet, QUDA uses BiCGstab for
+    {\ttfamily Solver = bicgstab}, stops with a fatal error for a multigrid solver ({\ttfamily DDalphaAMG}),
+    and uses CG otherwise.
+    The heavy-meson correlators use the same source time slices as the light correlators,
+    but independent noise; the light and the OS correlators do not depend on {\ttfamily HeavyMesons}.
   \item {\ttfamily HeavyMesonsWriteSources} \\
     {\ttfamily yes} or {\ttfamily no} (default). Write the stochastic sources to disk.
   \item {\ttfamily HeavyMesonsWritePropagators} \\
     {\ttfamily yes} or {\ttfamily no} (default). Write the light and heavy propagators to disk.
+  \end{itemize}
+
+  Osterwalder-Seiler (OS) meson correlators (section~\ref{sec:osmesons}) are controlled by
+  \begin{itemize}
+  \item {\ttfamily OSMesons} \\
+    {\ttfamily yes} or {\ttfamily no} (default). If {\ttfamily yes}, the correlators of the OS kaons
+    ($K^\pm$, $K^0$), of the connected $\eta_s$ and of the $s\bar s'$ meson are computed in addition,
+    for every operator in {\ttfamily OSMesonsStrangeOperators}, and the same with OS charm quarks
+    ($D^\pm$, $D^0$, connected $\eta_c$, $c\bar c'$) for every operator in
+    {\ttfamily OSMesonsCharmOperators}, with both lists also the $D_s$ correlators of every pair;
+    they are written to {\ttfamily os\_mesons.N}
+    (section~\ref{sec:output}). They reuse the source and the light propagator of the light correlators,
+    so the light quark (operator $0$) needs {\ttfamily 2KappaMu}~$\neq0$.
+  \item {\ttfamily OSMesonsStrangeOperators} \\
+    {\sloppy Comma-separated list of operator indices (counted from $0$ in the order of the input file,
+    at most $16$). Required with {\ttfamily OSMesons = yes}, unless
+    {\ttfamily OSMesonsCharmOperators} is given. Each operator defines the OS strange quarks
+    $s$ ($+\mu_s$) and $s'$ ($-\mu_s$): type {\ttfamily TMWILSON} or {\ttfamily CLOVER} with
+    {\ttfamily 2KappaMu} $=2\kappa\mu_s\neq0$ of the \emph{same sign} as the light quark,
+    normally with the {\ttfamily kappa} and {\ttfamily CSW} of the light quark (otherwise a warning
+    is printed). An entry that is the light quark, not defined, of another type, with
+    {\ttfamily 2KappaMu} $=0$ or of the opposite sign, or listed twice stops the program.
+    Each operator needs two inversions per sample; its {\ttfamily AddDownPropagator} is not used.\par}
+  \item {\ttfamily OSMesonsCharmOperators} \\
+    The same for the OS charm quarks $c$ ($+\mu_c$) and $c'$ ($-\mu_c$), with the same requirements.
+    An operator in both lists stops the program.
+  \item {\ttfamily OSMesonsWriteSources} \\
+    {\ttfamily yes} or {\ttfamily no} (default). Write the stochastic source to disk.
+  \item {\ttfamily OSMesonsWritePropagators} \\
+    {\ttfamily yes} or {\ttfamily no} (default). Write the light, the strange and the charm propagators to disk.
+  \end{itemize}
+  The use of these keywords is shown by the sample inputs in {\ttfamily doc/sample-input}:
+  \begin{itemize}
+  \item {\ttfamily offline\_measurement\_os\_mesons.input}: light and OS mesons
+    (OS strange quarks: operators $1$ and $2$, OS charm quark: operator $3$).
+  \item {\ttfamily offline\_measurement\_heavy\_os\_mesons.input}: light, heavy and OS mesons
+    (the heavy doublet is operator $1$, so the OS strange quarks are operators $2$ and $3$ and the
+    OS charm quark is operator $4$).
+  \item {\ttfamily sample-hmc-nf211-tmclover.input}: online light, heavy and OS mesons in an $N_f=2+1+1$ HMC
+    (the heavy doublet, operator $1$, is the one of the sea; the OS strange and charm quarks, operators $2$ and $3$,
+    have the twisted masses $\mu_{s,c}=\bar\mu\mp\bar\epsilon$ of the sea); its outputs are the references of the CI test.
   \end{itemize}
 \item {\ttfamily PIONNORM}:
   \begin{itemize}

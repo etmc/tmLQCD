@@ -388,48 +388,51 @@ if $\phi$ was computed from
 \phi_j^r  = M^{-1}_{jk}\xi_k^r\, .
 \]
 Having in mind the $\gamma_5$-hermiticity property of the Wilson and
-Wilson twisted mass Dirac propagator $G_{u,d}$, i.e.
+Wilson twisted mass Dirac propagators $S_{u,d}$, i.e.
 \[
-G_u(x,y) = \gamma_5 G_d(y,x)^\dagger \gamma_5
+S_d(y|x) = \gamma_5 S_u(x|y)^\dagger \gamma_5\, ,
 \]
-it is clear that eq.~(\ref{oneend}) can be used to evaluate
+it is clear that eq.~(\ref{oneend}) can be used to evaluate, with $x=(\vec x,t_0+t)$ and $y=(\vec y,t_0)$,
 \[
-C_\pi(t) = \langle \tr[G_u(0,t)\gamma_5 G_d(t,0)\gamma_5]\rangle =
-\langle \tr[G_u(0,t) G_u(0,t)^\dagger]\rangle
+C_\pi(t) = \frac1{V_s}\sum_{\vec x,\vec y}\langle P(x)\,P(y)^\dagger\rangle =
+\frac1{V_s}\sum_{\vec x,\vec y}\langle \tr[S_u(x|y)\, S_u(x|y)^\dagger]\rangle
 \]
-with only one inversion. But, even if the one gamma structure at the
-source is fixed to be $\gamma_5$ due to the $\gamma_5$-hermiticity
-trick, we are still free to insert any $\gamma$-structure $\Gamma$ at the source,
+with only one inversion. But, even if the operator at the
+source is fixed to be $P$ due to the $\gamma_5$-hermiticity
+trick, we are still free to insert any $\gamma$-structure $\Gamma$ at the sink,
 i.e. we can evaluate any correlation function of the form
 \[
-C_{P\Gamma}(t) = \langle\tr[G_u(0,t) \gamma_5 G_d(t,0) \Gamma]\rangle
-= \langle \tr[G_u(0,t) G_u(0,t)^\dagger\gamma_5\Gamma]\rangle\, .
+C_{\Gamma P}(t) = \frac1{V_s}\sum_{\vec x,\vec y}\langle O_\Gamma(x)\,P(y)^\dagger\rangle
+= -\frac{i}{V_s}\sum_{\vec x,\vec y}\langle \tr[S_u(x|y)\, S_u(x|y)^\dagger\gamma_5\Gamma]\rangle\, ,
+\quad O_\Gamma = \bar\chi_d\,\Gamma\,\chi_u\, .
 \]
-Useful combinations of correlation functions are $\langle P P\rangle$,
-$\langle PA\rangle$ and $\langle PV\rangle$, with
+Useful correlation functions are $\langle PP^\dagger\rangle$,
+$\langle A_0P^\dagger\rangle$ and $\langle V_0P^\dagger\rangle$, with the operators
 \[
-  P^\alpha = \bar\chi \gamma_5 \frac{\tau^\alpha}{2}\chi\, ,\quad
-  V^\alpha_\mu = \bar\chi \gamma_\mu\frac{\tau^\alpha}{2}\chi\, ,\quad
-  A^\alpha_\mu = \bar\chi \gamma_5\gamma_\mu\frac{\tau^\alpha}{2}\chi
+  P = \bar\chi_d\, i\gamma_5\, \chi_u\, ,\quad
+  A_0 = \bar\chi_d\, \gamma_0\gamma_5\, \chi_u\, ,\quad
+  V_0 = \bar\chi_d\, \gamma_0\, \chi_u
 \]
-From $\langle P P\rangle$ one can extract the pseudo scalar mass, and
+of the twisted basis at the sink.
+From $\langle PP^\dagger\rangle$ one can extract the pseudo scalar mass, and
 -- in the twisted mass case -- the pseudo scalar decay
-constant. $\langle PA\rangle$ can be used together with $\langle P
-P\rangle$ to extract the so called PCAC quark mass and $\langle
-PV\rangle$ to measure the renormalisation constant $Z_\mathrm{V}$. For
+constant. $\langle A_0P^\dagger\rangle$ can be used together with
+$\langle PP^\dagger\rangle$ to extract the so called PCAC quark mass and
+$\langle V_0P^\dagger\rangle$ to measure the renormalisation constant $Z_\mathrm{V}$. For
 details we refer the reader to Ref.~\cite{Boucaud:2008xu}.
 
-These online measurements are controlled with the two following input
-parameters: {\ttfamily PerformOnlineMeasurements} to switch them on or
-off and to specify the frequency {\ttfamily OnlineMeasurementsFreq}. The three
+These online measurements are switched on in the input file by a measurement
+of type {\ttfamily CORRELATORS} (section~\ref{sec:onlinemeasinput}); its option
+{\ttfamily Frequency = n} runs them every $n$-th trajectory. The three
 correlation functions are saved in files named {\ttfamily
-  onlinemeas.n}, where {\ttfamily n} is the trajectory number. Every
+  onlinemeas.n}, where {\ttfamily n} is the trajectory number. With
+several sources per trajectory, they are averaged over the sources. Every
 file contains five columns, specifying the type, the operator type and the
 Euclidean time $t$. The last two columns are the values of the
 correlation function itself, $C(t)$ and $C(-t)$, respectively. The
-type is equal to $1$, $2$ or $6$ for the $\langle P P\rangle$, the
-$\langle PA\rangle$ and the $\langle PV\rangle$ correlation
-functions. The operator type is for online measurements always equal
+type is equal to $1$, $2$ or $6$ for the real parts of $\langle PP^\dagger\rangle$,
+$i\langle A_0P^\dagger\rangle$ and $-\langle V_0P^\dagger\rangle$, normalised as given in
+section~\ref{sec:output}. The operator type is for online measurements always equal
 to $1$ for local source and sink (no smearing of any kind), and the
 time runs from $0$ to $T/2$. Hence, $C(-t)= C(T-t)$. $C(-0)$ and
 $C(-T/2)$ are set to zero for convenience.
@@ -460,7 +463,8 @@ stored in the file {\ttfamily return\_check.data}. The relevant input
 parameters are {\ttfamily ReversibilityCheck} and {\ttfamily
   ReversibilityCheckInterval}.
 
-\myinput{heavy_mesons}
+\input{heavy_mesons}
+\input{os_mesons}
 
 \subsection{Iterative Solver and Eigensolver}
 
