@@ -371,8 +371,9 @@ static void os_mesons_write(const int id, const int traj, const double *const c_
 /******************************************************
  *
  * This routine computes the correlators (onlinemeas types 1, 2, 6)
- * Re <P P^+>, Re i<A0 P^+> and -Re <V0 P^+> (sink operator first,
- * P = dbar i g5 u, A0 = dbar g0 g5 u, V0 = dbar g0 u)
+ * Re <P P^+>, Re -i<A0 P^+> and Re <V0 P^+> (sink operator first,
+ * P = dbar i g5 u, A0 = dbar g0 g5 u, V0 = dbar g0 u, g0 of doc/gamma.tex;
+ * the _gamma0 macro below is -g0)
  * using a stochastic time slice source
  * and only one inversion (actually A_0)
  *
@@ -1211,7 +1212,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
     static const char *const definitions[] = {
         "interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi, A0 = chibar "
         "gamma_0 gamma_5 chi, V0 = chibar gamma_0 chi",
-        "pi = dbar u: sink P, A0, V0 and source P, Re <P P^+>, Re i<A0 P^+>, -Re <V0 P^+> as "
+        "pi = dbar u: sink P, A0, V0 and source P, Re <P P^+>, Re -i<A0 P^+>, Re <V0 P^+> as "
         "onlinemeas types 1, 2, 6 (same estimators), from the spin-diluted source of this "
         "measurement",
         "KD = dbar h, h = c, s: S_h = sigma_h dbar h, P_h = sigma_h dbar i g5 h, sigma_c = -1, "
@@ -1231,7 +1232,7 @@ void heavy_correlators_measurement(const int traj, const int id, const int ieo, 
                             "mu_delta tau_3 (heavy)",
                             2, ops, roles, definitions);
 
-    // light correlators Re <P P^+>, Re i<A0 P^+>, -Re <V0 P^+> (onlinemeas types 1, 2, 6)
+    // light correlators Re <P P^+>, Re -i<A0 P^+>, Re <V0 P^+> (onlinemeas types 1, 2, 6)
     static const char *const light_sink[HM_LIGHT] = {"P", "A0", "V0"};
     for (size_t k = 0; k < HM_LIGHT; k++) {
       write_labelled_correlator(ofs, "pi", i1, i1, light_sink[k], "P", c_sum + k, HM_N_CORR,

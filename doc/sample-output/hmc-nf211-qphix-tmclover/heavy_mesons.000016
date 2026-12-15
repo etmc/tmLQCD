@@ -5,7 +5,7 @@
 #    0  light    1.4000830000000000e-01  2.3801411000000001e-02  0.0000000000000000e+00  1.7112000000000001e+00
 #    1  heavy    1.4000830000000000e-01  5.8751497274000003e-02  4.1039232895999998e-02  1.7112000000000001e+00
 # interpolators (twisted basis): P = chibar i gamma_5 chi, S = chibar chi, A0 = chibar gamma_0 gamma_5 chi, V0 = chibar gamma_0 chi
-# pi = dbar u: sink P, A0, V0 and source P, Re <P P^+>, Re i<A0 P^+>, -Re <V0 P^+> as onlinemeas types 1, 2, 6 (same estimators), from the spin-diluted source of this measurement
+# pi = dbar u: sink P, A0, V0 and source P, Re <P P^+>, Re -i<A0 P^+>, Re <V0 P^+> as onlinemeas types 1, 2, 6 (same estimators), from the spin-diluted source of this measurement
 # KD = dbar h, h = c, s: S_h = sigma_h dbar h, P_h = sigma_h dbar i g5 h, sigma_c = -1, sigma_s = +1, heavy doublet in the basis of doc/heavy_mesons.tex
 # hh = connected chibar G chi of the heavy doublet chi = (c, s): S_T = chibar T chi, P_T = chibar i g5 T chi, T = 1, tau_1, tau_2, tau_3 (tokens 1, t1, t2, t3)
 # hh blocks of the exact symmetries P x tau_3 and C (doc/heavy_mesons.tex), in file order: {S_1 P_t1 S_t3} {P_1 S_t1 P_t3} {S_t2} {P_t2}, each the full matrix (sink outer); the entries between the blocks vanish and are not written
