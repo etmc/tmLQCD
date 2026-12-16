@@ -80,7 +80,8 @@ These online measurements are controlled with the input parameters
 {\ttfamily BeginMeasurement CORRELATORS} to enable them  and
 {\ttfamily Frequency = n} to specify the frequency. The three
 correlation functions are saved in files named {\ttfamily
-  onlinemeas.n}, where {\ttfamily n} is the trajectory number. Every
+  onlinemeas.n}, where {\ttfamily n} is the trajectory number. With
+several sources per trajectory, they are averaged over the sources. Every
 file contains five columns, specifying the type, the operator type and the
 Euclidean time $t$. The last two colums are the values of the
 correlation function itself, $C(t)$ and $C(-t)$, respectively. The

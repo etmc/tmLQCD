@@ -32,6 +32,10 @@ seed=146555
 
 BeginMeasurement CORRELATORS
   Frequency = 2
+  HeavyMesons = yes
+  OSMesons = yes
+  OSMesonsStrangeOperators = 2
+  OSMesonsCharmOperators = 3
 EndMeasurement
 
 BeginMonomial GAUGE
@@ -154,6 +158,39 @@ EndIntegrator
 
 BeginOperator CLOVER
   2KappaMu = 0.023801411000
+  CSW = 1.7112
+  kappa = 0.1400083
+  SolverPrecision = 1e-26
+  MaxSolverIterations = 5000
+  useevenodd = yes
+  solver = rgmixedcg
+EndOperator
+
+# operator 1 for HeavyMesons: the heavy (c, s) doublet of the sea (NDCLOVERRAT monomials)
+BeginOperator DBCLOVER
+  2KappaMuBar = 0.05875149727400
+  2KappaEpsBar = 0.04103923289600
+  CSW = 1.7112
+  kappa = 0.1400083
+  SolverPrecision = 1e-26
+  MaxSolverIterations = 5000
+  useevenodd = yes
+  solver = rgmixedcg
+EndOperator
+
+# operators 2 and 3 for OSMesons: OS strange and charm quarks, 2KappaMu = 2KappaMuBar -/+ 2KappaEpsBar of the sea
+BeginOperator CLOVER
+  2KappaMu = 0.017712264378
+  CSW = 1.7112
+  kappa = 0.1400083
+  SolverPrecision = 1e-26
+  MaxSolverIterations = 5000
+  useevenodd = yes
+  solver = rgmixedcg
+EndOperator
+
+BeginOperator CLOVER
+  2KappaMu = 0.099790730170
   CSW = 1.7112
   kappa = 0.1400083
   SolverPrecision = 1e-26
