@@ -3237,7 +3237,7 @@ static inline double fltlist_next_token(int * const list_end){
     appm()->ptbc.instances[b].active = true;
     appm()->ptbc.instances[b].n_coeffs = -1;
     appm()->ptbc.n_instances++;
-    fail(appm()->ptbc.n_instances>=MAX_N_INSTANCES, "To many PTBC instances! Limit is %d", MAX_N_INSTANCES);
+    fail(appm()->ptbc.n_instances>MAX_N_INSTANCES, "To many PTBC instances! Limit is %d", MAX_N_INSTANCES);
     if(myverbose) printf("  Initialising PTBC instance (index = %d) in line %d\n", b, line_of_file);
     BEGIN(PTBCINSTANCE);
   }
